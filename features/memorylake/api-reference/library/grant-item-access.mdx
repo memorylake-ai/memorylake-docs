@@ -1,7 +1,6 @@
 ---
 title: "Grant Item Access"
 description: "Give a member, a group or everyone permissions on a Library item"
-noindex: true
 ---
 
 ```
@@ -13,7 +12,7 @@ Gives a member, a group or everyone the permissions in `granted` on a file or fo
 The answer is the item's access after the change, as [Get Item Access](/features/memorylake/api-reference/library/get-item-access) returns it. When the change was made but the access could not be read back, the answer is still `200`, with `access_unavailable: true` and no `entries`: get them a few seconds later with Get Item Access. You don't need to send the change again.
 
 <Note>
-**Preview.** This endpoint works where [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are turned on. Where they are off, it answers `403 FEATURE_NOT_ENABLED`, except to callers with the drive management permission.
+This endpoint works only where [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are turned on. Where they are off, it answers `403 FEATURE_NOT_ENABLED`, except to callers with the drive management permission.
 </Note>
 
 <Note>

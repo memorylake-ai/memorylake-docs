@@ -163,6 +163,8 @@ An empty `perms` means you can do nothing with the item. Some permissions are ne
 
 More values may be added later: ignore any you do not recognize.
 
+To see or change who has access to an item, use [Get Item Access](/features/memorylake/api-reference/library/get-item-access), [Grant Item Access](/features/memorylake/api-reference/library/grant-item-access), [Remove Item Access](/features/memorylake/api-reference/library/remove-item-access) and [Set Item Inheritance](/features/memorylake/api-reference/library/set-item-inheritance). Where item permissions are off, they answer `403 FEATURE_NOT_ENABLED`.
+
 ## Endpoints
 
 <CardGroup cols={2}>
@@ -192,5 +194,21 @@ Delete a file or folder (recursive for folders).
 
 <Card title="Batch Delete Items" icon="trash-can" href="/features/memorylake/api-reference/library/batch-delete-items">
 Delete up to 100 files or folders in one request.
+</Card>
+
+<Card title="Get Item Access" icon="user-lock" href="/features/memorylake/api-reference/library/get-item-access">
+See who has access to an item and what you can change.
+</Card>
+
+<Card title="Grant Item Access" icon="user-plus" href="/features/memorylake/api-reference/library/grant-item-access">
+Give a member, a group or everyone permissions on an item.
+</Card>
+
+<Card title="Remove Item Access" icon="user-minus" href="/features/memorylake/api-reference/library/remove-item-access">
+Take away access set on an item.
+</Card>
+
+<Card title="Set Item Inheritance" icon="sitemap" href="/features/memorylake/api-reference/library/set-item-inheritance">
+Stop or resume inheriting access from the folders above.
 </Card>
 </CardGroup>

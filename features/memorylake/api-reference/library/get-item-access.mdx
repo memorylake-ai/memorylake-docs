@@ -1,7 +1,6 @@
 ---
 title: "Get Item Access"
 description: "See who has access to a Library item, where each access comes from, and what you can change"
-noindex: true
 ---
 
 ```
@@ -13,7 +12,7 @@ Lists who has access to a file or folder: access set on it directly, and access 
 Subjects are IDs only: [Subjects](/features/memorylake/api-reference/library/grant-item-access#subjects) explains how to map them to members, roles and access groups. A folder that access is inherited from is named only when you can open it. In a personal account nothing can be changed: `can_grant` and `can_set_inherit` are `false`, and `grantable` is empty.
 
 <Note>
-**Preview.** This endpoint works where [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are turned on. Where they are off, it answers `403 FEATURE_NOT_ENABLED`, except to callers with the drive management permission.
+This endpoint works only where [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are turned on. Where they are off, it answers `403 FEATURE_NOT_ENABLED`, except to callers with the drive management permission.
 </Note>
 
 <Note>

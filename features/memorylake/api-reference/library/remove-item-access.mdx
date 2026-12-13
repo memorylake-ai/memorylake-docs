@@ -1,7 +1,6 @@
 ---
 title: "Remove Item Access"
 description: "Take away the access set on a Library item for a member, a group or everyone"
-noindex: true
 ---
 
 ```
@@ -15,7 +14,7 @@ The subject and the reason go in the query string, not in a body, because many H
 The answer is the item's access after the change, as [Get Item Access](/features/memorylake/api-reference/library/get-item-access) returns it. When the change was made but the access could not be read back, the answer is still `200`, with `access_unavailable: true` and no `entries`: get them a few seconds later with Get Item Access. You don't need to send the change again.
 
 <Note>
-**Preview.** This endpoint works where [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are turned on. Where they are off, it answers `403 FEATURE_NOT_ENABLED`, except to callers with the drive management permission.
+This endpoint works only where [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are turned on. Where they are off, it answers `403 FEATURE_NOT_ENABLED`, except to callers with the drive management permission.
 </Note>
 
 <Note>
