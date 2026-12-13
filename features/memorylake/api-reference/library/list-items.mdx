@@ -11,7 +11,15 @@ Returns the items (files and folders) directly under a folder. Uses cursor pagin
 
 <Note>
 **Permission required:** [`drive:item_read`](/features/team-collaboration/permission-reference#read-your-files) · `service`
+
+When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, your permissions on the folder decide instead (`memorylake:drive_item:read`, or `memorylake:drive_item:traverse` for a folder you only pass through), and the role permission above no longer applies.
 </Note>
+
+What you get back:
+
+- A folder that is not in your Library, or is in the trash, returns `404 NOT_FOUND`. One that is there but that you can neither open nor pass through on the way to something shared with you returns `403 DRIVE_ITEM_ACCESS_DENIED`. [Get Item](/features/memorylake/api-reference/library/get-item) gives the same answer for it.
+- An `item_id` that is a file, not a folder, returns `400 INVALID_ARGUMENT`.
+- The listing holds only the children you can see, which may be none; the others are left out. In a folder you only pass through, those are the items on the way to what was shared with you.
 
 ### Path Parameters
 
@@ -27,6 +35,10 @@ Items per page, 1–50. Defaults to 50 when omitted.
 
 <ParamField query="continuation_token" type="string">
 Token returned by the previous call. Omit on the first request.
+</ParamField>
+
+<ParamField query="with_xattr_keys" type="string">
+Comma-separated `x_attrs` keys to include on each returned item, e.g. `review_status,_sys.thumbnail_uri`. Omit to get the default, `_sys.thumbnail_uri`. `_sys.item_type` and `_sys.item_principal` are included either way where they apply. See [system attributes](/features/memorylake/api-reference/library/overview#system-attributes).
 </ParamField>
 
 <RequestExample>
@@ -57,7 +69,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/MY
     <ResponseField name="parent_item_id" type="string">Parent item ID</ResponseField>
     <ResponseField name="created_at" type="string">Creation timestamp</ResponseField>
     <ResponseField name="updated_at" type="string">Last update timestamp</ResponseField>
-    <ResponseField name="x_attrs" type="object">Extended attributes (string → string map)</ResponseField>
+    <ResponseField name="x_attrs" type="object">Extended attributes (string → string map). Keys starting with `_sys.` are read-only [system attributes](/features/memorylake/api-reference/library/overview#system-attributes).</ResponseField>
+    <ResponseField name="perms" type="string[]">Your permissions on this item, such as `memorylake:drive_item:read`. Present when [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on; absent when they are off. Empty when you can do nothing with the item.</ResponseField>
+    <ResponseField name="no_inherit" type="boolean">`true` when the item stops inheriting permissions from its parent folder: only the permissions set on it (and, for a folder, inside it) apply. Absent means `false`. The team space and personal spaces are always `true`. My Space in a personal account is `true` when created now; one created before item permissions may still be `false`.</ResponseField>
   </Expandable>
   </ResponseField>
   <ResponseField name="continuation_token" type="string">Token for the next page. Absent or `null` when this is the last page.</ResponseField>

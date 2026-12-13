@@ -19,12 +19,20 @@ Deleting a file that is referenced by one or more project documents does not aut
 
 <Note>
 **Permission required:** [`drive:item_delete`](/features/team-collaboration/permission-reference#delete-files) · `service`
+
+When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, your permissions on the item decide instead (`memorylake:drive_item:delete`), and the role permission above no longer applies.
 </Note>
 
 ### Path Parameters
 
 <ParamField path="item_id" type="string" required>
-Concrete item ID to delete. Your workspace root (`MY_SPACE`) cannot be deleted.
+Concrete item ID to delete. Your workspace root (`MY_SPACE`) and the other top folders cannot be deleted: see [Errors](#errors).
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="allow_missing" type="boolean" default="false">
+`true`: an item that is not there (already deleted, never existed, or in another drive) succeeds, and nothing is deleted. `false` (default): such an item may return `404`, as described under [Retrying](#retrying).
 </ParamField>
 
 <RequestExample>
@@ -46,4 +54,35 @@ curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items
   "message": "Operation completed successfully"
 }
 ```
+
+```json Blocked (403)
+{
+  "success": false,
+  "message": "A folder holds items you may not delete, so nothing was deleted.",
+  "error_code": "DRIVE_DELETE_BLOCKED",
+  "data": {
+    "item_id": "sc-5c6bf0f82d624a20a6fa4696997bdd46:7d8cf1e93f634b31b5",
+    "blocked_items": [
+      { "item_id": "sc-5c6bf0f82d624a20a6fa4696997bdd46:a1b2c3d4e5f6a7b8c9", "name": "salaries.xlsx" }
+    ],
+    "hidden_blocked_count": 2
+  }
+}
+```
 </ResponseExample>
+
+### Retrying
+
+An `item_id` that never existed or is in another drive returns `404`, and so may an item that was already deleted (it does when [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on). With `allow_missing=true`, all of these succeed and nothing is deleted. So when you lost the response to a delete, retry it with `allow_missing=true`.
+
+An ID that is not well formed returns `404` either way, and `allow_missing` changes nothing for an item that is there.
+
+### Errors
+
+A folder that holds items you may not delete is refused with `403 DRIVE_DELETE_BLOCKED`, and nothing is deleted. Its `data` says what blocks the delete:
+
+<ResponseField name="data.item_id" type="string">The folder that cannot be deleted</ResponseField>
+<ResponseField name="data.blocked_items" type="array">The items inside it that you may not delete and can see, each with `item_id` and `name`. At most 20.</ResponseField>
+<ResponseField name="data.hidden_blocked_count" type="integer">How many other items block the delete that you cannot see</ResponseField>
+
+The Library root and the top folder of a space (the team space, a personal space, a connected library such as `WPS Space`) cannot be deleted: `403 DRIVE_SYSTEM_FOLDER_PROTECTED`.

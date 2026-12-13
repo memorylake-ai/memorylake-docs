@@ -1,6 +1,7 @@
 ---
 title: "Delete Item Xattrs"
 description: "Remove specific extended attribute keys from a Library item"
+hideFooterPagination: true
 ---
 
 ```
@@ -14,11 +15,13 @@ This is irreversible. The listed xattr values are gone after the call. The item 
 </Warning>
 
 <Note>
-System-reserved xattr keys cannot be deleted; including them in the `key` list is rejected. The system root folders (`My Space`, `WPS Space`, `Lark Space`) refuse xattr deletion entirely and return `403`.
+Keys starting with `_sys.` are read-only [system attributes](/features/memorylake/api-reference/library/overview#system-attributes): including them in the `key` list has no effect — they're silently ignored. The folders directly under the Library root (`Team Space`, `My Space`, a personal space, `WPS Space`, `Lark Space`) refuse xattr deletion entirely and return `403`.
 </Note>
 
 <Note>
 **Permission required:** [`drive:item_modify`](/features/team-collaboration/permission-reference#edit-your-files) · `service`
+
+When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, your permissions on the item decide instead (`memorylake:drive_item:modify`), and the role permission above no longer applies.
 </Note>
 
 ### Path Parameters
@@ -30,7 +33,7 @@ ID of the file or folder to remove xattrs from.
 ### Query Parameters
 
 <ParamField query="key" type="string" required>
-Comma-separated list of xattr keys to delete, e.g. `key=tenant_id,review_status`. At least one key is required.
+Comma-separated list of xattr keys to delete, e.g. `key=tenant_id,review_status`; spaces around each key are ignored. At least one key is required.
 </ParamField>
 
 <RequestExample>

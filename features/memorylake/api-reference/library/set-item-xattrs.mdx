@@ -12,11 +12,13 @@ Stores your own string key-value pairs (extended attributes, or *xattrs*) on a L
 The call **merges** with whatever xattrs the item already has: keys you send are added or overwritten; keys already on the item that you don't send are left alone. To remove a key, call [Delete Item Xattrs](/features/memorylake/api-reference/library/delete-item-xattrs).
 
 <Note>
-The system reserves a few internal xattr keys it manages on its own. Sending values for those keys has no effect — they're silently filtered. The system root folders (`My Space`, `WPS Space`, `Lark Space`) refuse xattr writes entirely and return `403`.
+Keys starting with `_sys.` are read-only [system attributes](/features/memorylake/api-reference/library/overview#system-attributes). Sending values for them has no effect — they're silently ignored. The folders directly under the Library root (`Team Space`, `My Space`, a personal space, `WPS Space`, `Lark Space`) refuse xattr writes entirely and return `403`.
 </Note>
 
 <Note>
 **Permission required:** [`drive:item_modify`](/features/team-collaboration/permission-reference#edit-your-files) · `service`
+
+When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, your permissions on the item decide instead (`memorylake:drive_item:modify`), and the role permission above no longer applies.
 </Note>
 
 ### Path Parameters

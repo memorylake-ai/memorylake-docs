@@ -10,7 +10,9 @@ POST /openapi/memorylake/api/v3/workspaces/{workspaceId}/projects/{projectId}/me
 Imports one or more Library files into a project as documents. MemoryLake processes each file asynchronously -- indexing its content for semantic search and memory extraction. You can check progress with [Get Document](/features/memorylake/api-reference/v3-documents/get-document).
 
 <Note>
-**Permission required:** `project:doc_add`
+**Permission required:** `project:doc_add`, and [`drive:item_read`](/features/team-collaboration/permission-reference#read-your-files) for the requested Library items (not needed for items in your own personal space). When `drive:item_read` is missing for one of them, the whole request is refused with `403` and nothing is imported.
+
+When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, `drive:item_read` is not checked: your permissions on each item decide. An item you may not open is reported as `failed` with `DRIVE_ITEM_ACCESS_DENIED`, and the others are imported.
 </Note>
 
 <Note>
@@ -30,7 +32,7 @@ Project to import documents into.
 ### Body Parameters
 
 <ParamField body="drive_item_ids" type="string[]" required>
-Array of Library item IDs to import. Each ID must reference an existing file in the Library.
+Array of Library item IDs to import: files or folders. Every file inside a requested folder is imported, connected folders included. Items inside a folder that you may not see are left out, as they are when you [list it](/features/memorylake/api-reference/library/list-items).
 </ParamField>
 
 <RequestExample>
@@ -59,7 +61,19 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/ws-
   <Expandable title="Import detail">
     <ResponseField name="result" type="string">Outcome for this file: `success`, `failed`, or `duplicate`.</ResponseField>
     <ResponseField name="drive_item_id" type="string">Library item ID that was processed.</ResponseField>
-    <ResponseField name="document_id" type="string">Document ID assigned to the imported file. Present when `result` is `success`.</ResponseField>
+    <ResponseField name="document_id" type="string">Document ID of the file in the project. Present when `result` is `success` or `duplicate`.</ResponseField>
+    <ResponseField name="error_code" type="string">
+    Why the item failed. Present only when `result` is `failed`:
+
+    - `NOT_FOUND` — the requested item is not in your Library, or is in the trash.
+    - `DRIVE_ITEM_ACCESS_DENIED` — the item or folder is in the Library but you may not open it. Whoever manages it can grant you access.
+    - `CONNECTOR_UNAUTHORIZE` — the authorization of a connected folder has expired. Reconnect it and import again.
+    - `AUTHORIZATION_UNAVAILABLE` — the permissions on the item or folder could not be checked right now. This is not a refusal: submit the same request again later.
+    - `INVALID_ARGUMENT` — the file type is not supported.
+    - `INTERNAL_ERROR` — reading the item or adding the file failed. Submitting the same request again is safe: files already added come back as `duplicate`.
+
+    Other codes may be added; treat an unknown one as `INTERNAL_ERROR`.
+    </ResponseField>
   </Expandable>
   </ResponseField>
   <ResponseField name="details_truncated" type="boolean">When `true`, the `details` array has been truncated. This can happen when importing a very large batch.</ResponseField>

@@ -19,12 +19,18 @@ Deleting a file that is referenced by one or more project documents does not aut
 
 <Note>
 **Permission required:** [`drive:item_delete`](/features/team-collaboration/permission-reference#delete-files) · `service`
+
+When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, your permissions on the item decide instead (`memorylake:drive_item:delete`), and the role permission above no longer applies.
 </Note>
 
 ### Body Parameters
 
 <ParamField body="item_ids" type="string[]" required>
-IDs of the items to delete, 1 to 100 per request. Your workspace root (`MY_SPACE`) cannot be deleted: if the list includes it, the whole request is rejected with `403` and nothing is deleted.
+IDs of the items to delete, 1 to 100 per request. Your workspace root (`MY_SPACE`) and the other top folders cannot be deleted: if the list includes one, the whole request is rejected with `403 DRIVE_SYSTEM_FOLDER_PROTECTED` and nothing is deleted.
+</ParamField>
+
+<ParamField body="allow_missing" type="boolean" default="false">
+`true`: skip the items that are not there (already deleted, never existed, or in another drive) and delete the others. `false` (default): such an item may fail the whole request with `404`. Retry a batch whose response you lost with `true`.
 </ParamField>
 
 <RequestExample>
@@ -46,13 +52,41 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/d
 <ResponseField name="success" type="boolean">Indicates if the request was successful</ResponseField>
 <ResponseField name="message" type="string">Human-readable status message</ResponseField>
 
-If an item can't be deleted, the request stops and returns an error. Check the remaining items with [Get Item](/features/memorylake/api-reference/library/get-item) before you retry.
+### All or nothing
+
+The request deletes all the items or none of them:
+
+- If an item never existed or is in another drive, nothing is deleted and `404` is returned. So may an item that was already deleted (it is when [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on). With `allow_missing: true` these items are skipped and the others are deleted: when you lost the response to a batch, retry it with `allow_missing: true`. An ID that is not well formed returns `404` either way.
+- Any refusal of an item that is there refuses the whole batch, whether or not you pass `allow_missing`.
+- A folder that holds items you may not delete is refused with `403 DRIVE_DELETE_BLOCKED`, and nothing is deleted. Its `data` says what blocks the delete (see below).
+- The Library root and the top folder of a space (the team space, a personal space, a connected library such as `WPS Space`) cannot be deleted: `403 DRIVE_SYSTEM_FOLDER_PROTECTED`, and nothing is deleted.
+
+The `data` of `DRIVE_DELETE_BLOCKED` names the first blocked folder found among those being deleted:
+
+<ResponseField name="data.item_id" type="string">The folder that cannot be deleted</ResponseField>
+<ResponseField name="data.blocked_items" type="array">The items inside it that you may not delete and can see, each with `item_id` and `name`. At most 20.</ResponseField>
+<ResponseField name="data.hidden_blocked_count" type="integer">How many other items block the delete that you cannot see</ResponseField>
 
 <ResponseExample>
 ```json Success (200)
 {
   "success": true,
   "message": "Items deleted successfully"
+}
+```
+
+```json Blocked (403)
+{
+  "success": false,
+  "message": "A folder holds items you may not delete, so nothing was deleted.",
+  "error_code": "DRIVE_DELETE_BLOCKED",
+  "data": {
+    "item_id": "sc-5c6bf0f82d624a20a6fa4696997bdd46:7d8cf1e93f634b31b5",
+    "blocked_items": [
+      { "item_id": "sc-5c6bf0f82d624a20a6fa4696997bdd46:a1b2c3d4e5f6a7b8c9", "name": "salaries.xlsx" }
+    ],
+    "hidden_blocked_count": 2
+  }
 }
 ```
 </ResponseExample>
