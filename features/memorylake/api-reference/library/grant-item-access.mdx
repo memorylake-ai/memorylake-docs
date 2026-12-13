@@ -29,6 +29,11 @@ ID of the file or folder. Aliases such as `MY_SPACE` are not accepted.
 
 <ParamField body="subject" type="object" required>
 Who gets the access: `{"type": "member", "id": "user::<principal_id>"}`, `{"type": "group", "id": "<id>"}` for a role or an access group, or `{"type": "all"}`. See [Subjects](#subjects).
+
+<Expandable title="subject">
+  <ParamField body="type" type="string" required>`member`: one member. `group`: a role or an access group. `all`: everyone on the team.</ParamField>
+  <ParamField body="id" type="string">Required for `member` and `group`; leave it out for `all`. For `member`: `user::` followed by the member's `principal_id`. For `group`: `owner`, `admin` or `member` for a built-in role, the role's `key` for a custom role (`tenant_custom_…`), or `ug-` followed by the `group_id` for an access group.</ParamField>
+</Expandable>
 </ParamField>
 
 <ParamField body="granted" type="string[]" required>
@@ -73,7 +78,7 @@ Subject IDs come from the team's [members](/features/memorylake/api-reference/me
 | `group` | `owner`, `admin` or `member`: a built-in role's `key` from [List Roles](/features/memorylake/api-reference/members/list-roles) without the `tenant_` prefix. Only for the three roles with `built_in: true`. | Everyone with that role |
 | `group` | A custom role's `key` as it is (`tenant_custom_…`) | Everyone with that custom role |
 | `group` | `ug-` followed by the access group's `group_id` from [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) | The members of that access group |
-| `all` | None | Everyone on the team: the owner, the administrators, the members, holders of custom roles and virtual members |
+| `all` | None: send `{"type": "all"}` without `id` | Everyone on the team: the owner, the administrators, the members, holders of custom roles and [virtual members](/features/memorylake/api-reference/members/create-member) |
 
 <Warning>
 The built-in role `member` covers only those whose role is member: it leaves out the owner, the administrators and holders of custom roles. To grant the whole team, use `{"type": "all"}`.

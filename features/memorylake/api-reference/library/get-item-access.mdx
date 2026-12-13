@@ -54,7 +54,13 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/sc
 
   Order: direct first, then inherited. Within each: system-set first, then everyone, groups and members, then by ID; one subject's inherited entries nearest folder first.
   <Expandable title="Access entry">
-    <ResponseField name="subject" type="object">Who has this access: `type` (`member`, `group` or `all`) and `id` (absent for `all`). See [Subjects](/features/memorylake/api-reference/library/grant-item-access#subjects).</ResponseField>
+    <ResponseField name="subject" type="object">
+    Who has this access. See [Subjects](/features/memorylake/api-reference/library/grant-item-access#subjects).
+    <Expandable title="subject">
+      <ResponseField name="type" type="string">`member`: one member. `group`: a role or an access group. `all`: everyone on the team.</ResponseField>
+      <ResponseField name="id" type="string">For `member`: `user::` followed by the member's `principal_id`. For `group`: `owner`, `admin` or `member` for a built-in role, the role's `key` for a custom role (`tenant_custom_…`), or `ug-` followed by the `group_id` for an access group. Absent for `all`.</ResponseField>
+    </Expandable>
+    </ResponseField>
     <ResponseField name="source" type="string">`direct`: set on this item. `inherited`: inherited from a folder above it.</ResponseField>
     <ResponseField name="granted" type="string[]">The permission IDs granted in this access, as written when it was granted: packages, single actions, or both, in that order. For direct access, everything granted to the subject on the item; for inherited access, what was granted on the folder it comes from. Access set in the team settings is shown as they wrote it. Access written elsewhere may name other IDs (a package this service does not know, `*`, `memorylake:drive_item:inherit`): they come last, add nothing to `perms`, and only callers with the drive management permission can change or remove such access.</ResponseField>
     <ResponseField name="perms" type="string[]">The actions `granted` gives, packages counted by what they include, each once, in the order `read`, `modify`, `add`, `delete`, `assign`. Never `memorylake:drive_item:inherit`, and nothing for IDs this service does not know. This is this access alone, so it may differ from the item's own `perms`, which are yours: all your access together, less what nobody may do where the item is.</ResponseField>
