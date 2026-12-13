@@ -128,7 +128,7 @@ Keys in `x_attrs` that start with `_sys.` are system attributes. The platform se
 | `_sys.origin_driver` | The system the item comes from, such as `internal` or `wps-doclib` |
 | `_sys.origin_type` | The item's type in that system |
 | `_sys.item_type` | What the item is: `team_space`, `personal_space`, `my_space` or `connector_space`. Only on those spaces, which are the folders directly under the Library root. |
-| `_sys.item_principal` | Whom the space is for: a JSON string such as `{"type":"member","id":"user::123"}`, where `type` is `tenant`, `member` or `connector`. Present wherever `_sys.item_type` is. |
+| `_sys.item_principal` | Whom the space is for: a JSON string such as `{"type":"member","id":"123"}`, where `type` is `tenant`, `member` (`id` is the member's `principal_id` from [List Members](/features/memorylake/api-reference/members/list-members)) or `connector`. Present wherever `_sys.item_type` is. |
 
 `_sys.item_type` and `_sys.item_principal` are always included where they apply, whatever keys you ask for. More keys and values may be added later: ignore any you do not recognize.
 
@@ -201,7 +201,7 @@ See who has access to an item and what you can change.
 </Card>
 
 <Card title="Grant Item Access" icon="user-plus" href="/features/memorylake/api-reference/library/grant-item-access">
-Give a member, a group or everyone permissions on an item.
+Give a member, a role, an access group or everyone permissions on an item.
 </Card>
 
 <Card title="Remove Item Access" icon="user-minus" href="/features/memorylake/api-reference/library/remove-item-access">

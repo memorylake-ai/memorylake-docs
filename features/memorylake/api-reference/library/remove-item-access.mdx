@@ -1,13 +1,13 @@
 ---
 title: "Remove Item Access"
-description: "Take away the access set on a Library item for a member, a group or everyone"
+description: "Take away the access set on a Library item for a member, a role, an access group or everyone"
 ---
 
 ```
 DELETE /openapi/memorylake/api/v1/drives/items/{item_id}/access?subject_type={type}&subject_id={id}
 ```
 
-Takes away the access set directly on a file or folder for a member, a group or everyone. Access inherited from the folders above stays. Removing access that is not there changes nothing.
+Takes away the access set directly on a file or folder for a member, a role, an access group or everyone. Access inherited from the folders above stays. Removing access that is not there changes nothing.
 
 The subject and the reason go in the query string, not in a body, because many HTTP clients drop the body of a `DELETE`. So `reason` ends up in access logs along with the URL: put nothing sensitive in it.
 
@@ -30,11 +30,11 @@ ID of the file or folder. Aliases such as `MY_SPACE` are not accepted.
 ### Query Parameters
 
 <ParamField query="subject_type" type="string" required>
-`member`, `group` or `all`, as `subject.type` in the access. See [Subjects](/features/memorylake/api-reference/library/grant-item-access#subjects).
+`member`, `role`, `access_group` or `all`, as `subject.type` in the access. See [Subjects](/features/memorylake/api-reference/library/grant-item-access#subjects).
 </ParamField>
 
 <ParamField query="subject_id" type="string">
-As `subject.id` in the access: `user::<principal_id>` for a member, or a role's or access group's ID. Omit it for `all`.
+As `subject.id` in the access: a member's `principal_id`, a role's `key` or an access group's `group_id`, exactly as the lists give them. Omit it for `all`.
 </ParamField>
 
 <ParamField query="reason" type="string">
@@ -43,7 +43,7 @@ Why, for the operation log. At most 255 characters. Sent in the URL, so it also 
 
 <RequestExample>
 ```bash cURL
-curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/sc-5c6bf0f82d624a20a6fa4696997bdd46:7d8cf1e93f634b31b5/access?subject_type=member&subject_id=user::42fbbd89934900ebbc74814c49f009d2' \
+curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/sc-5c6bf0f82d624a20a6fa4696997bdd46:7d8cf1e93f634b31b5/access?subject_type=member&subject_id=42fbbd89934900ebbc74814c49f009d2' \
   -H 'Authorization: Bearer sk_xxxxxx'
 ```
 </RequestExample>

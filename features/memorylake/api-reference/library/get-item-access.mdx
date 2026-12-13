@@ -9,7 +9,7 @@ GET /openapi/memorylake/api/v1/drives/items/{item_id}/access
 
 Lists who has access to a file or folder: access set on it directly, and access inherited from the folders above it, up to the nearest folder that stops inheriting. `capabilities` and each entry's `can_change` / `can_remove` say what you can change.
 
-Subjects are IDs only: [Subjects](/features/memorylake/api-reference/library/grant-item-access#subjects) explains how to map them to members, roles and access groups. A folder that access is inherited from is named only when you can open it. In a personal account nothing can be changed: `can_grant` and `can_set_inherit` are `false`, and `grantable` is empty.
+Subjects are given by ID only, exactly as the team's member, role and access group lists give them; see [Subjects](/features/memorylake/api-reference/library/grant-item-access#subjects). A folder that access is inherited from is named only when you can open it. In a personal account nothing can be changed: `can_grant` and `can_set_inherit` are `false`, and `grantable` is empty.
 
 <Note>
 This endpoint works only where [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are turned on. Where they are off, it answers `403 FEATURE_NOT_ENABLED`, except to callers with the drive management permission.
@@ -52,13 +52,13 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/sc
 
   A subject has at most one direct entry, holding everything granted to it on the item. It may have several inherited entries: one per folder above whose grant is included neither in its direct entry nor in another of its inherited entries. One access is included in another when the other's `perms` hold all of its `perms`, or the other's `granted` holds all of its `granted` (only the second way for access that names IDs which cannot be granted). Of entries with the same `perms`, only the nearest folder's is listed. So tell entries apart by `subject`, `source` and `perms`.
 
-  Order: direct first, then inherited. Within each: system-set first, then everyone, groups and members, then by ID; one subject's inherited entries nearest folder first.
+  Order: direct first, then inherited. Within each: system-set first, then everyone, roles, access groups and members, then by ID; one subject's inherited entries nearest folder first.
   <Expandable title="Access entry">
     <ResponseField name="subject" type="object">
     Who has this access. See [Subjects](/features/memorylake/api-reference/library/grant-item-access#subjects).
     <Expandable title="subject">
-      <ResponseField name="type" type="string">`member`: one member. `group`: a role or an access group. `all`: everyone on the team.</ResponseField>
-      <ResponseField name="id" type="string">For `member`: `user::` followed by the member's `principal_id`. For `group`: `owner`, `admin` or `member` for a built-in role, the role's `key` for a custom role (`tenant_custom_…`), or `ug-` followed by the `group_id` for an access group. Absent for `all`.</ResponseField>
+      <ResponseField name="type" type="string">`member`: one member. `role`: everyone holding a role. `access_group`: everyone in an access group. `all`: everyone on the team.</ResponseField>
+      <ResponseField name="id" type="string">For `member`: the member's `principal_id`. For `role`: the role's `key` (`tenant_owner`, `tenant_admin`, `tenant_member` or `tenant_custom_…`). For `access_group`: the access group's `group_id`. Absent for `all`.</ResponseField>
     </Expandable>
     </ResponseField>
     <ResponseField name="source" type="string">`direct`: set on this item. `inherited`: inherited from a folder above it.</ResponseField>
@@ -107,7 +107,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/sc
     },
     "entries": [
       {
-        "subject": { "type": "member", "id": "user::42fbbd89934900ebbc74814c49f009d2" },
+        "subject": { "type": "member", "id": "42fbbd89934900ebbc74814c49f009d2" },
         "source": "direct",
         "granted": ["pkg:memorylake:drive_item_write"],
         "perms": [
