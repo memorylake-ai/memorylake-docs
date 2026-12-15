@@ -32,7 +32,7 @@ Project to import documents into.
 ### Body Parameters
 
 <ParamField body="drive_item_ids" type="string[]" required>
-Array of Library item IDs to import: files or folders. Every file inside a requested folder is imported, connected folders included. Items inside a folder that you may not see are left out, as they are when you [list it](/features/memorylake/api-reference/library/list-items).
+Array of Library item IDs to import: files or folders. Every file inside a requested folder is imported, connected folders included. The [aliases](/features/memorylake/api-reference/library/overview#item-id-aliases) `MY_SPACE`, `TEAM_SPACE`, `PERSONAL_SPACE` and `ROOT` are accepted too: a space's alias imports every file in that space, `ROOT` every file you can see in the Library. Items inside a folder that you may not see are left out, as they are when you [list it](/features/memorylake/api-reference/library/list-items).
 </ParamField>
 
 <RequestExample>

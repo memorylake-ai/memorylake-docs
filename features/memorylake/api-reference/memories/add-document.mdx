@@ -10,7 +10,7 @@ POST /openapi/memorylake/api/v1/projects/{id}/documents
 Imports files from the user's Library into a project. Each imported file becomes a project document and is queued for processing immediately. The operation is batch and supports **partial success** — the response tells you how many imports succeeded and how many failed.
 
 <Note>
-**Permission required:** `project:doc_add` on the project, and `drive:item_read` on the library item being imported. When `drive:item_read` is missing for one of the requested items, the whole request is refused with `403` and nothing is imported.
+**Permission required:** `project:doc_add` on the project, and `drive:item_read` on the library item being imported (in a team that has turned on personal spaces, not for items in your own personal space). When `drive:item_read` is missing for one of the requested items, the whole request is refused with `403` and nothing is imported.
 
 When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, `drive:item_read` is not checked: your permissions on each item decide. An item you cannot read counts as a failure, and the others are imported.
 </Note>
@@ -19,8 +19,10 @@ You can pass either **file** or **directory** IDs in `drive_item_ids`. Directori
 
 For convenience, `drive_item_ids` also accepts two aliases:
 
-- `MY_SPACE` — import every file under the user's workspace root in one call.
-- `ROOT` — import every file the user has access to across the whole Library.
+- `MY_SPACE` — every file in the default space: the team space in a team, My Space in a personal account.
+- `TEAM_SPACE` — every file in the team space.
+- `PERSONAL_SPACE` — every file in your own personal space.
+- `ROOT` — every file you can see across the whole Library.
 
 To add a file that is not yet in the Library, upload it first using the [Library upload flow](/features/memorylake/api-reference/library/overview#uploading-a-file-end-to-end).
 
@@ -42,7 +44,7 @@ Project ID.
 ### Request Body
 
 <ParamField body="drive_item_ids" type="array" required>
-Library item IDs to import. Accepts file and directory IDs in any combination — directories are recursively flattened to all descendant files, and unsupported item types are silently skipped. The aliases `MY_SPACE` (your workspace root) and `ROOT` (the whole Library) are also accepted.
+Library item IDs to import. Accepts file and directory IDs in any combination — directories are recursively flattened to all descendant files, and unsupported item types are silently skipped. The [aliases](/features/memorylake/api-reference/library/overview#item-id-aliases) `MY_SPACE`, `TEAM_SPACE`, `PERSONAL_SPACE` and `ROOT` are also accepted.
 </ParamField>
 
 <RequestExample>

@@ -7,13 +7,13 @@ description: "Manage files and folders in the Library — the storage layer behi
 
 The **Library** is a unified file system that holds every file MemoryLake can see. Project documents are always created by referencing a file that already lives in the Library.
 
-Your top-level writable folder is **`MY_SPACE`** — treat it as the root of your workspace. Every file or folder you create is placed under `MY_SPACE` (directly or nested inside a subfolder).
+Files and folders live in **spaces**, the folders directly under the Library root. A team has a **team space**, shared by the whole team, and — once the team turns on personal spaces — a **personal space** for each member, which other members don't see unless they are given access. A personal account has a single space, **My Space**. Connected libraries appear as spaces too. Every file or folder you create goes inside a space: nothing can be created directly under the root.
 
 A typical integration flow looks like this:
 
 <Steps>
 <Step title="Pick a destination folder">
-Use the alias `MY_SPACE` to target your workspace root directly, or pass the `item_id` of any subfolder you've created under it.
+Use an [alias](#item-id-aliases) to target a space directly — `MY_SPACE` for the default space, `PERSONAL_SPACE` for your own — or pass the `item_id` of any folder inside one.
 </Step>
 <Step title="Upload the file into the Library">
 Chunked upload: [create an upload session](/features/memorylake/api-reference/library/create-upload), PUT each chunk, then [create the file item](/features/memorylake/api-reference/library/create-item).
@@ -31,13 +31,30 @@ https://app.memorylake.ai/openapi/memorylake
 
 ## Item ID Aliases
 
-Anywhere an `item_id` is accepted, you can pass the alias `MY_SPACE` instead of a concrete ID.
+Anywhere an `item_id` is accepted — `parent_item_id` and `drive_item_ids` included — you can pass one of these aliases instead of a concrete ID. The [item access](#item-permissions) endpoints are the exception: they need a concrete ID.
 
-`MY_SPACE` always resolves to your workspace root. Pass it directly whenever you would otherwise have to look up the root folder — for example as `parent_item_id` when creating a top-level file or folder.
+| Alias | Resolves to |
+|---|---|
+| `MY_SPACE` | The default space: the team space in a team, My Space in a personal account. Kept for existing integrations: despite its name, it is not your personal space. |
+| `TEAM_SPACE` | The team space. A personal account has none: `404 NOT_FOUND`. |
+| `PERSONAL_SPACE` | Your own personal space, created the first time you use it. Until your team turns on personal spaces, and in a personal account, it is the same folder as `MY_SPACE`. |
+| `ROOT` | The Library root, which holds the spaces. Use it to list them: nothing can be created directly under it (`403 DRIVE_ROOT_WRITE_REFUSED`). |
+
+Pick by intent: `TEAM_SPACE` for content the team shares, `PERSONAL_SPACE` for your own.
 
 <Tip>
-You don't need to call [Get Item](/features/memorylake/api-reference/library/get-item) to discover your root folder first — just use `MY_SPACE`.
+You don't need to call [Get Item](/features/memorylake/api-reference/library/get-item) to look up a space's ID first — just pass its alias.
 </Tip>
+
+### Listing the root
+
+[Listing](/features/memorylake/api-reference/library/list-items) `ROOT` returns the spaces you can see. In a team with personal spaces, that is the team space, your own personal space and connected libraries, all in one response with no `continuation_token`. Another member's personal space is listed only for those with the Library management permission (`drive:manage`) and for members given access to it or to something inside it. Tell spaces apart by the [system attribute](#system-attributes) `_sys.item_type` (`team_space`, `personal_space`, `my_space` or `connector_space`), never by their names, which are shown in your language.
+
+### Your personal space
+
+In a team that has turned on personal spaces, you need no Library role permission (`drive:item_read`, `drive:item_add`, `drive:item_modify`, `drive:item_delete`) for items in your own personal space. Without `drive:item_read` you can still list `ROOT`, which then shows only your personal space. When [item permissions](#item-permissions) are on, your permissions on each item decide instead, here as everywhere.
+
+Files you send inline to an [agent](/features/memorylake/api-reference/a2a/overview#attach-files) are saved to your personal space (`PERSONAL_SPACE`).
 
 ## Uploading a File (End-to-End)
 

@@ -7,10 +7,12 @@ description: "Look up a file or folder in the Library by its ID"
 GET /openapi/memorylake/api/v1/drives/items/{item_id}
 ```
 
-Returns metadata for a single Library item. Use this to inspect a file before importing it into a project, to resolve `MY_SPACE` into a concrete ID, or to check whether an item exists.
+Returns metadata for a single Library item. Use this to inspect a file before importing it into a project, to resolve an alias such as `MY_SPACE` into a concrete ID, or to check whether an item exists.
 
 <Note>
 **Permission required:** [`drive:item_read`](/features/team-collaboration/permission-reference#read-your-files) · `service`
+
+In a team that has turned on [personal spaces](/features/memorylake/api-reference/library/overview#your-personal-space), you don't need it for items in your own personal space.
 
 When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, your permissions on the item decide instead (`memorylake:drive_item:read`, or `memorylake:drive_item:traverse` for a folder you only pass through), and the role permission above no longer applies.
 </Note>
@@ -20,7 +22,7 @@ An item that is not in your Library, or is in the trash, returns `404 NOT_FOUND`
 ### Path Parameters
 
 <ParamField path="item_id" type="string" required>
-Item ID. Pass `MY_SPACE` to look up your workspace root without needing its concrete ID.
+Item ID, or an [alias](/features/memorylake/api-reference/library/overview#item-id-aliases): `MY_SPACE`, `TEAM_SPACE`, `PERSONAL_SPACE` or `ROOT`.
 </ParamField>
 
 <RequestExample>

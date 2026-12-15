@@ -20,13 +20,15 @@ Deleting a file that is referenced by one or more project documents does not aut
 <Note>
 **Permission required:** [`drive:item_delete`](/features/team-collaboration/permission-reference#delete-files) · `service`
 
+In a team that has turned on [personal spaces](/features/memorylake/api-reference/library/overview#your-personal-space), you don't need it for items in your own personal space.
+
 When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, your permissions on the item decide instead (`memorylake:drive_item:delete`), and the role permission above no longer applies.
 </Note>
 
 ### Path Parameters
 
 <ParamField path="item_id" type="string" required>
-Concrete item ID to delete. Your workspace root (`MY_SPACE`) and the other top folders cannot be deleted: see [Errors](#errors).
+Concrete item ID to delete. The Library root and the top folder of a space (the team space, a personal space, My Space, a connected library) cannot be deleted: see [Errors](#errors).
 </ParamField>
 
 ### Query Parameters

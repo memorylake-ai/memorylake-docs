@@ -12,6 +12,8 @@ Returns the items (files and folders) directly under a folder. Uses cursor pagin
 <Note>
 **Permission required:** [`drive:item_read`](/features/team-collaboration/permission-reference#read-your-files) · `service`
 
+In a team that has turned on [personal spaces](/features/memorylake/api-reference/library/overview#your-personal-space), you don't need it for items in your own personal space.
+
 When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, your permissions on the folder decide instead (`memorylake:drive_item:read`, or `memorylake:drive_item:traverse` for a folder you only pass through), and the role permission above no longer applies.
 </Note>
 
@@ -19,12 +21,13 @@ What you get back:
 
 - A folder that is not in your Library, or is in the trash, returns `404 NOT_FOUND`. One that is there but that you can neither open nor pass through on the way to something shared with you returns `403 DRIVE_ITEM_ACCESS_DENIED`. [Get Item](/features/memorylake/api-reference/library/get-item) gives the same answer for it.
 - An `item_id` that is a file, not a folder, returns `400 INVALID_ARGUMENT`.
+- `ROOT` is never `404`: where you can see nothing in it, the listing is empty. In a team with personal spaces it comes back in one response, with no `continuation_token`.
 - The listing holds only the children you can see, which may be none; the others are left out. In a folder you only pass through, those are the items on the way to what was shared with you.
 
 ### Path Parameters
 
 <ParamField path="item_id" type="string" required>
-Parent folder. Pass `MY_SPACE` for your workspace root, or any folder's `item_id` to list its contents.
+Parent folder: any folder's `item_id`, or an [alias](/features/memorylake/api-reference/library/overview#item-id-aliases). Pass `ROOT` to list the spaces you can see: see [Listing the root](/features/memorylake/api-reference/library/overview#listing-the-root).
 </ParamField>
 
 ### Query Parameters

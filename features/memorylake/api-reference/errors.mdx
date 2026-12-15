@@ -119,6 +119,8 @@ Some changes would give someone an admin role, or take access away from an admin
 | `DRIVE_ITEM_CONFLICT` | Drive item name conflict, e.g. file or folder with the same name already exists, or another item took the name during an `overwrite` / `replace` (retrying is safe) |
 | `DRIVE_ITEM_ACCESS_DENIED` | The Library item is there, but your permissions on it do not allow the request, for example you can neither open it nor pass through it. Whoever manages it can grant you access. See [Item permissions](/features/memorylake/api-reference/library/overview#item-permissions) |
 | `DRIVE_DELETE_BLOCKED` | A folder holds items you may not delete, so nothing was deleted. `data` names the blocking items: see [Delete Item](/features/memorylake/api-reference/library/delete-item#errors) |
+| `DRIVE_ROOT_WRITE_REFUSED` | Nothing can be created or uploaded directly under the Library root, which holds only the spaces and connected libraries |
+| `DRIVE_FOLDER_DEPTH_LIMIT_EXCEEDED` | Creating the item would nest a folder deeper than the Library allows |
 | `DRIVE_SYSTEM_FOLDER_PROTECTED` | The request is not allowed on this system folder, for example deleting the Library root or the top folder of a space |
 | `DRIVE_REPLACE_STOPPED_INHERITANCE` | `name_conflict_strategy: replace` would replace a file that has stopped inheriting permissions from its folder. Nothing was written |
 | `DRIVE_PERSONAL_ACCOUNT_NO_GRANTS` | Access to items cannot be changed in a personal account, which has only its owner |
