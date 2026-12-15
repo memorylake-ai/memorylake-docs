@@ -35,16 +35,25 @@ Anywhere an `item_id` is accepted — `parent_item_id` and `drive_item_ids` incl
 
 | Alias | Resolves to |
 |---|---|
-| `MY_SPACE` | The default space: the team space in a team, My Space in a personal account. Kept for existing integrations: despite its name, it is not your personal space. |
+| `MY_SPACE` | The default space: the team space in a team, My Space in a personal account. Kept for compatibility (see [below](#how-my_space-stays-compatible)): despite its name, it is not your personal space. |
 | `TEAM_SPACE` | The team space. A personal account has none: `404 NOT_FOUND`. |
 | `PERSONAL_SPACE` | Your own personal space, created the first time you use it. Until your team turns on personal spaces, and in a personal account, it is the same folder as `MY_SPACE`. |
 | `ROOT` | The Library root, which holds the spaces. Use it to list them: nothing can be created directly under it (`403 DRIVE_ROOT_WRITE_REFUSED`). |
 
-Pick by intent: `TEAM_SPACE` for content the team shares, `PERSONAL_SPACE` for your own.
-
 <Tip>
 You don't need to call [Get Item](/features/memorylake/api-reference/library/get-item) to look up a space's ID first — just pass its alias.
 </Tip>
+
+### How MY_SPACE stays compatible
+
+`MY_SPACE` was named when every account had a single space, hence the "My". When teams gained a team space and personal spaces, `MY_SPACE` was kept for compatibility, still pointing at the folder it always did:
+
+- In a team, that folder is now the team space. Its `item_id` and its contents are unchanged; only its name changed, from `My Space` to `Team Space`.
+- In a personal account nothing changed: it is still My Space.
+
+So an integration that reads or writes through `MY_SPACE` keeps working without changes: its files land where they always did and the rest of the team still sees them, and listings show the same items as before. Had `MY_SPACE` moved to each caller's personal space, new uploads would land where the rest of the team cannot see them, and existing listings would suddenly come back empty.
+
+For new integrations, choose by intent: `TEAM_SPACE` for content the team shares, `PERSONAL_SPACE` for your own. Until your team turns on personal spaces, `PERSONAL_SPACE` is the same folder as `MY_SPACE`, so switching to it changes nothing until then.
 
 ### Listing the root
 
