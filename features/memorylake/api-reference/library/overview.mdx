@@ -7,13 +7,13 @@ description: "Manage files and folders in the Library — the storage layer behi
 
 The **Library** is a unified file system that holds every file MemoryLake can see. Project documents are always created by referencing a file that already lives in the Library.
 
-Your top-level writable folder is **`MY_SPACE`** — treat it as the root of your workspace. Every file or folder you create is placed under `MY_SPACE` (directly or nested inside a subfolder).
+Files and folders live in **spaces**, the folders directly under the Library root. A team has a **team space**, shared by the whole team, and — once the team turns on personal spaces — a **personal space** for each member, which other members don't see unless they are given access. A personal account has a single space, **My Space**. Connected libraries appear as spaces too. Every file or folder you create goes inside a space: nothing can be created directly under the root.
 
 A typical integration flow looks like this:
 
 <Steps>
 <Step title="Pick a destination folder">
-Use the alias `MY_SPACE` to target your workspace root directly, or pass the `item_id` of any subfolder you've created under it.
+Use an [alias](#item-id-aliases) to target a space directly — `MY_SPACE` for the default space, `PERSONAL_SPACE` for your own — or pass the `item_id` of any folder inside one.
 </Step>
 <Step title="Upload the file into the Library">
 Chunked upload: [create an upload session](/features/memorylake/api-reference/library/create-upload), PUT each chunk, then [create the file item](/features/memorylake/api-reference/library/create-item).
@@ -31,13 +31,30 @@ https://app.memorylake.ai/openapi/memorylake
 
 ## Item ID Aliases
 
-Anywhere an `item_id` is accepted, you can pass the alias `MY_SPACE` instead of a concrete ID.
+Anywhere an `item_id` is accepted — `parent_item_id` and `drive_item_ids` included — you can pass one of these aliases instead of a concrete ID. The [item access](#item-permissions) endpoints are the exception: they need a concrete ID.
 
-`MY_SPACE` always resolves to your workspace root. Pass it directly whenever you would otherwise have to look up the root folder — for example as `parent_item_id` when creating a top-level file or folder.
+| Alias | Resolves to |
+|---|---|
+| `MY_SPACE` | The default space: the team space in a team, My Space in a personal account. Kept for existing integrations, and still points at the folder it always did: despite its name, it is not your personal space. |
+| `TEAM_SPACE` | The team space. A personal account has none: `404 NOT_FOUND`. |
+| `PERSONAL_SPACE` | Your own personal space, created the first time you use it. Until your team turns on personal spaces, and in a personal account, it is the same folder as `MY_SPACE`. |
+| `ROOT` | The Library root, which holds the spaces. Use it to list them: nothing can be created directly under it (`403 DRIVE_ROOT_WRITE_REFUSED`). |
+
+Pick by intent: `TEAM_SPACE` for content the team shares, `PERSONAL_SPACE` for your own.
 
 <Tip>
-You don't need to call [Get Item](/features/memorylake/api-reference/library/get-item) to discover your root folder first — just use `MY_SPACE`.
+You don't need to call [Get Item](/features/memorylake/api-reference/library/get-item) to look up a space's ID first — just pass its alias.
 </Tip>
+
+### Listing the root
+
+[Listing](/features/memorylake/api-reference/library/list-items) `ROOT` returns the spaces you can see. In a team with personal spaces, that is the team space, your own personal space and connected libraries, all in one response with no `continuation_token`. Another member's personal space is listed only for those with the Library management permission (`drive:manage`) and for members given access to it or to something inside it. Tell spaces apart by the [system attribute](#system-attributes) `_sys.item_type` (`team_space`, `personal_space`, `my_space` or `connector_space`), never by their names, which are shown in your language.
+
+### Your personal space
+
+In a team that has turned on personal spaces, you need no Library role permission (`drive:item_read`, `drive:item_add`, `drive:item_modify`, `drive:item_delete`) for items in your own personal space. Without `drive:item_read` you can still list `ROOT`, which then shows only your personal space. When [item permissions](#item-permissions) are on, your permissions on each item decide instead, here as everywhere.
+
+Files you send inline to an [agent](/features/memorylake/api-reference/a2a/overview#attach-files) are saved to your personal space (`PERSONAL_SPACE`).
 
 ## Uploading a File (End-to-End)
 
@@ -112,6 +129,59 @@ When creating a file or folder, pick a conflict strategy on the request:
 `overwrite` and `replace` are not aliases. `overwrite` keeps the existing `item_id`; `replace` issues a new one. Neither option re-processes project documents that were already imported from the file — rerun [Import Documents](/features/memorylake/api-reference/v3-documents/import-documents) if you need the new content indexed.
 </Warning>
 
+Two more conflicts answer `409` and write nothing:
+
+- `replace` returns `409 DRIVE_REPLACE_STOPPED_INHERITANCE` when the existing file has stopped inheriting permissions from its folder (its `no_inherit` is `true`).
+- `overwrite` and `replace` return `409 DRIVE_ITEM_CONFLICT` when another item took the name after your permissions were checked. Retrying is safe.
+
+## System attributes
+
+Keys in `x_attrs` that start with `_sys.` are system attributes. The platform sets them, and they are read-only: writing or deleting one with [Set Item Xattrs](/features/memorylake/api-reference/library/set-item-xattrs) or [Delete Item Xattrs](/features/memorylake/api-reference/library/delete-item-xattrs), or passing one in `x_attrs` when you [create an item](/features/memorylake/api-reference/library/create-item), is silently ignored.
+
+| Key | Meaning |
+|---|---|
+| `_sys.thumbnail_uri` | A temporary link to the file's thumbnail. [List Items](/features/memorylake/api-reference/library/list-items) includes it by default. |
+| `_sys.source` | Where an imported file came from |
+| `_sys.origin_driver` | The system the item comes from, such as `internal` or `wps-doclib` |
+| `_sys.origin_type` | The item's type in that system |
+| `_sys.item_type` | What the item is: `team_space`, `personal_space`, `my_space` or `connector_space`. Only on those spaces, which are the folders directly under the Library root. |
+| `_sys.item_principal` | Whom the space is for: a JSON string such as `{"type":"member","id":"123"}`, where `type` is `tenant`, `member` (`id` is the member's `principal_id` from [List Members](/features/memorylake/api-reference/members/list-members)) or `connector`. Present wherever `_sys.item_type` is. |
+
+`_sys.item_type` and `_sys.item_principal` are always included where they apply, whatever keys you ask for. More keys and values may be added later: ignore any you do not recognize.
+
+## Item permissions
+
+Item permissions are turned on per deployment. When they are on, access is set on files and folders: what is set on a folder applies to everything inside it, unless an item stops inheriting from its parent folder (its `no_inherit` is `true`). What you can do with an item then depends on your permissions on that item, not on your role:
+
+- Every item that [Get Item](/features/memorylake/api-reference/library/get-item) and [List Items](/features/memorylake/api-reference/library/list-items) return carries `perms`, your permissions on it. They decide what you can do with the item. The role permission an endpoint page lists under **Permission required** (such as `drive:item_read`) no longer applies to it.
+- An item that is in your Library but that you can neither open nor pass through answers `403 DRIVE_ITEM_ACCESS_DENIED`. Listings leave such items out.
+
+When item permissions are off, `perms` is absent. It may also appear before they are turned on, and then decides nothing.
+
+| Value in `perms` | What you can do |
+|---|---|
+| `memorylake:drive_item:read` | See, open and download the item; list a folder's contents |
+| `memorylake:drive_item:modify` | Rename it, change its content or its extended attributes |
+| `memorylake:drive_item:add` | Create, upload or import items in this folder |
+| `memorylake:drive_item:delete` | Delete it |
+| `memorylake:drive_item:assign` | Manage who has access to it |
+| `memorylake:drive_item:inherit` | Stop or resume inheriting permissions from its parent folder |
+| `memorylake:drive_item:traverse` | Pass through only: a folder you cannot read, in the team space or a personal space, with something granted to you somewhere below it. It is then the only value. Listing the folder shows only the items on the way to what was granted, and you can get its details, but you can do nothing else with it. |
+
+An empty `perms` means you can do nothing with the item. Some permissions are never given where the item is, whatever access you have, and are left out:
+
+| Item | Left out |
+|---|---|
+| The Library root | `add`, `delete`, `assign`, `inherit` |
+| The team space | `modify`, `delete`, `assign` (its access is set in the team settings), `inherit` |
+| A personal space, and My Space in a personal account | `modify`, `delete`, `inherit` |
+| A connector's space | `modify`, `delete`, `assign`, `inherit` |
+| An item inside a mounted storage | `assign`, `inherit` |
+
+More values may be added later: ignore any you do not recognize.
+
+To see or change who has access to an item, use [Get Item Access](/features/memorylake/api-reference/library/get-item-access), [Grant Item Access](/features/memorylake/api-reference/library/grant-item-access), [Remove Item Access](/features/memorylake/api-reference/library/remove-item-access) and [Set Item Inheritance](/features/memorylake/api-reference/library/set-item-inheritance). Where item permissions are off, they answer `403 FEATURE_NOT_ENABLED`.
+
 ## Endpoints
 
 <CardGroup cols={2}>
@@ -141,5 +211,21 @@ Delete a file or folder (recursive for folders).
 
 <Card title="Batch Delete Items" icon="trash-can" href="/features/memorylake/api-reference/library/batch-delete-items">
 Delete up to 100 files or folders in one request.
+</Card>
+
+<Card title="Get Item Access" icon="user-lock" href="/features/memorylake/api-reference/library/get-item-access">
+See who has access to an item and what you can change.
+</Card>
+
+<Card title="Grant Item Access" icon="user-plus" href="/features/memorylake/api-reference/library/grant-item-access">
+Give a member, a role, an access group or everyone permissions on an item.
+</Card>
+
+<Card title="Remove Item Access" icon="user-minus" href="/features/memorylake/api-reference/library/remove-item-access">
+Take away access set on an item.
+</Card>
+
+<Card title="Set Item Inheritance" icon="sitemap" href="/features/memorylake/api-reference/library/set-item-inheritance">
+Stop or resume inheriting access from the folders above.
 </Card>
 </CardGroup>

@@ -1,0 +1,154 @@
+---
+title: "Get Item Access"
+description: "See who has access to a Library item, where each access comes from, and what you can change"
+---
+
+```
+GET /openapi/memorylake/api/v1/drives/items/{item_id}/access
+```
+
+Lists who has access to a file or folder: access set on it directly, and access inherited from the folders above it, up to the nearest folder that stops inheriting. `capabilities` and each entry's `can_change` / `can_remove` say what you can change.
+
+Subjects are given by ID only, exactly as the team's member, role and access group lists give them; see [Subjects](/features/memorylake/api-reference/library/grant-item-access#subjects). A folder that access is inherited from is named only when you can open it. In a personal account nothing can be changed: `can_grant` and `can_set_inherit` are `false`, and `grantable` is empty.
+
+<Note>
+This endpoint works only where [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are turned on. Where they are off, it answers `403 FEATURE_NOT_ENABLED`, except to callers with the drive management permission.
+</Note>
+
+<Note>
+**Permission required:** `memorylake:drive_item:read` on the item. This is a permission on the item, not a role permission: it is listed in the item's `perms`.
+</Note>
+
+### Path Parameters
+
+<ParamField path="item_id" type="string" required>
+ID of the file or folder. Aliases such as `MY_SPACE` are not accepted.
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/sc-5c6bf0f82d624a20a6fa4696997bdd46:7d8cf1e93f634b31b5/access' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Item access">
+  <ResponseField name="item_id" type="string">The item's ID</ResponseField>
+  <ResponseField name="space_type" type="string">When the item is a space itself, which one: `team_space` (the team space), `personal_space` (a member's personal space), `my_space` (My Space of a personal account) or `connector_space` (a connected library). Absent for any other item. Tell spaces apart by this, never by their names, which are localized.</ResponseField>
+  <ResponseField name="no_inherit" type="boolean">Whether the item stops inheriting permissions from its parent folder. Set it with [Set Item Inheritance](/features/memorylake/api-reference/library/set-item-inheritance).</ResponseField>
+  <ResponseField name="capabilities" type="object">
+  What you can do to the item's access. Right after you change your own access, this may for a few seconds still reflect the access you had before.
+  <Expandable title="capabilities">
+    <ResponseField name="can_grant" type="boolean">Whether you can grant access on this item: you have `memorylake:drive_item:assign` on it, and it is not the Library root, the team space itself (its access is set in the team settings), a connected library itself or an item inside a mounted storage. Always `false` in a personal account, which has only its owner.</ResponseField>
+    <ResponseField name="can_set_inherit" type="boolean">Whether you can stop or resume inheriting on this item. Only callers with the drive management permission ever can: `memorylake:drive_item:inherit` cannot be granted. Never on the Library root, the spaces, a connected library or items inside a mounted storage, nor in a personal account.</ResponseField>
+    <ResponseField name="grantable" type="string[]">The permission IDs you can put in `granted`: each [package](/features/memorylake/api-reference/library/grant-item-access#packages-and-actions) whose every action you have on this item, then each such single action. Counted from all your access to the item, including what you cannot use on the item itself but pass on to what is inside it (the owner of a personal space can grant `pkg:memorylake:drive_item_write` on it), so it may hold more than the item's `perms`. Empty when `can_grant` is `false`.</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="entries" type="array">
+  Every subject's access, not paginated. Absent when `access_unavailable` is `true`.
+
+  A subject has at most one direct entry, holding everything granted to it on the item. It may have several inherited entries: one per folder above whose grant is included neither in its direct entry nor in another of its inherited entries. One access is included in another when the other's `perms` hold all of its `perms`, or the other's `granted` holds all of its `granted` (only the second way for access that names IDs which cannot be granted). Of entries with the same `perms`, only the nearest folder's is listed. So tell entries apart by `subject`, `source` and `perms`.
+
+  Order: direct first, then inherited. Within each: system-set first, then everyone, roles, access groups and members, then by ID; one subject's inherited entries nearest folder first.
+  <Expandable title="Access entry">
+    <ResponseField name="subject" type="object">
+    Who has this access. See [Subjects](/features/memorylake/api-reference/library/grant-item-access#subjects).
+    <Expandable title="subject">
+      <ResponseField name="type" type="string">`member`: one member. `role`: everyone holding a role. `access_group`: everyone in an access group. `all`: everyone on the team.</ResponseField>
+      <ResponseField name="id" type="string">For `member`: the member's `principal_id`. For `role`: the role's `key` (`tenant_owner`, `tenant_admin`, `tenant_member` or `tenant_custom_…`). For `access_group`: the access group's `group_id`. Absent for `all`.</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="source" type="string">`direct`: set on this item. `inherited`: inherited from a folder above it.</ResponseField>
+    <ResponseField name="granted" type="string[]">The permission IDs granted in this access, as written when it was granted: packages, single actions, or both, in that order. For direct access, everything granted to the subject on the item; for inherited access, what was granted on the folder it comes from. Access set in the team settings is shown as they wrote it. Access written elsewhere may name other IDs (a package this service does not know, `*`, `memorylake:drive_item:inherit`): they come last, add nothing to `perms`, and only callers with the drive management permission can change or remove such access.</ResponseField>
+    <ResponseField name="perms" type="string[]">The actions `granted` gives, packages counted by what they include, each once, in the order `read`, `modify`, `add`, `delete`, `assign`. Never `memorylake:drive_item:inherit`, and nothing for IDs this service does not know. This is this access alone, so it may differ from the item's own `perms`, which are yours: all your access together, less what nobody may do where the item is.</ResponseField>
+    <ResponseField name="inherited_from" type="object">
+    Only for `inherited`: the nearest folder that grants this.
+    <Expandable title="inherited_from">
+      <ResponseField name="item_id" type="string">The folder's ID. Absent when you cannot open it.</ResponseField>
+      <ResponseField name="name" type="string">The folder's name. Absent when you cannot open it.</ResponseField>
+      <ResponseField name="readable" type="boolean">Whether you can open the folder. When `false`, show it as "a parent folder", with no way to go to it.</ResponseField>
+      <ResponseField name="is_root" type="boolean">`true` when the access comes from the Library root, which has no access settings to go to. Only the root, never a space.</ResponseField>
+      <ResponseField name="space_type" type="string">When the folder is a space itself and you can open it, which one, with the same values as `space_type` above. Absent otherwise.</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="system_set" type="boolean">`true` when the system set this access, or the team settings did (see `managed_by`). Set directly on this item, such access is locked: it cannot be changed or removed here.</ResponseField>
+    <ResponseField name="managed_by" type="string">Only on access set in the team settings: `team_settings`, the choice there of who may access the team space and what they may do there. Change it in the team settings, not here.</ResponseField>
+    <ResponseField name="can_change" type="boolean">Whether you can change this access: you can grant on the item and have every action in `perms` there (every drive item action when `granted` names an ID that cannot be granted). What you can change it to is `capabilities.grantable`. Never for inherited or locked access.</ResponseField>
+    <ResponseField name="can_remove" type="boolean">Whether you can remove this access, under the same conditions as `can_change`.</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="access_unavailable" type="boolean">Only in the answer to a change ([grant](/features/memorylake/api-reference/library/grant-item-access), [remove](/features/memorylake/api-reference/library/remove-item-access), [inheritance](/features/memorylake/api-reference/library/set-item-inheritance)): `true` when the change was made but the item's access could not be read back. `entries` is then absent and `capabilities` are as before the change. Call this endpoint a few seconds later; you don't need to send the change again.</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "data": {
+    "item_id": "sc-5c6bf0f82d624a20a6fa4696997bdd46:7d8cf1e93f634b31b5",
+    "no_inherit": false,
+    "capabilities": {
+      "can_grant": true,
+      "can_set_inherit": false,
+      "grantable": [
+        "pkg:memorylake:drive_item_read",
+        "pkg:memorylake:drive_item_write",
+        "pkg:memorylake:drive_item_manage",
+        "memorylake:drive_item:read",
+        "memorylake:drive_item:modify",
+        "memorylake:drive_item:add",
+        "memorylake:drive_item:delete",
+        "memorylake:drive_item:assign"
+      ]
+    },
+    "entries": [
+      {
+        "subject": { "type": "member", "id": "42fbbd89934900ebbc74814c49f009d2" },
+        "source": "direct",
+        "granted": ["pkg:memorylake:drive_item_write"],
+        "perms": [
+          "memorylake:drive_item:read",
+          "memorylake:drive_item:modify",
+          "memorylake:drive_item:add",
+          "memorylake:drive_item:delete"
+        ],
+        "system_set": false,
+        "can_change": true,
+        "can_remove": true
+      },
+      {
+        "subject": { "type": "all" },
+        "source": "inherited",
+        "granted": ["pkg:memorylake:drive_item_read"],
+        "perms": ["memorylake:drive_item:read"],
+        "inherited_from": {
+          "item_id": "sc-5c6bf0f82d624a20a6fa4696997bdd46:9e1f2a3b4c5d6e7f80",
+          "name": "HR",
+          "readable": true,
+          "is_root": false
+        },
+        "system_set": false,
+        "can_change": false,
+        "can_remove": false
+      }
+    ]
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+In the order they are checked:
+
+| Status | `error_code` | When |
+|---|---|---|
+| 403 | `FEATURE_NOT_ENABLED` | Item permissions are not on in this deployment. Callers with the drive management permission are not refused. |
+| 404 | `NOT_FOUND` | No such item in your Library, or it is in the trash |
+| 403 | `DRIVE_ITEM_ACCESS_DENIED` | An item you cannot open, including a folder you only pass through on the way to something shared with you |
+| 403 | `DRIVE_SYSTEM_FOLDER_PROTECTED` | The Library root |
+| 503 | `AUTHORIZATION_UNAVAILABLE` | Access could not be read for now. No `Retry-After` is sent: wait a few seconds and send the same request again. |

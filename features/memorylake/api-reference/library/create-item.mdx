@@ -15,11 +15,15 @@ One endpoint, two modes — the `item_type` field selects which:
 Pick the tab below that matches the item type you're creating. Required fields differ by mode.
 
 <Note>
-`parent_item_id` accepts the alias `MY_SPACE` (your workspace root). Pass it directly instead of looking up the root ID. You can also pass any folder's `item_id` to nest deeper.
+`parent_item_id` accepts an [alias](/features/memorylake/api-reference/library/overview#item-id-aliases) — `MY_SPACE`, `TEAM_SPACE` or `PERSONAL_SPACE` — so you can create at the top of a space without looking up its ID. You can also pass any folder's `item_id` to nest deeper. Nothing can be created directly under the Library root (`ROOT`): that returns `403 DRIVE_ROOT_WRITE_REFUSED`.
 </Note>
 
 <Note>
 **Permission required:** [`drive:item_add`](/features/team-collaboration/permission-reference#upload-and-create-files) · `service`
+
+In a team that has turned on [personal spaces](/features/memorylake/api-reference/library/overview#your-personal-space), you don't need it for items in your own personal space.
+
+When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, your permissions on the items decide instead (`memorylake:drive_item:add` on the parent folder to create an item in it), and the role permission above no longer applies.
 
 **Workflow note (file mode):** Calling this in `item_type: "file"` mode is step 2 of the Library upload flow; step 1 is [Create Upload](/features/memorylake/api-reference/library/create-upload) (same permission). If you then need the file to appear inside a project, call [Import Documents](/features/memorylake/api-reference/v3-documents/import-documents) — that additionally requires [`project:doc_add`](/features/team-collaboration/permission-reference#add-a-document-to-a-project).
 </Note>
@@ -34,7 +38,7 @@ Must be `"folder"`.
 </ParamField>
 
 <ParamField body="parent_item_id" type="string" required>
-Parent folder — `MY_SPACE` or any folder's `item_id`.
+Parent folder — any folder's `item_id`, or an alias such as `MY_SPACE` or `PERSONAL_SPACE`.
 </ParamField>
 
 <ParamField body="name" type="string" required>
@@ -49,7 +53,7 @@ Behavior if the name already exists in `parent_item_id`:
 </ParamField>
 
 <ParamField body="x_attrs" type="object">
-Extended attributes — a `string → string` map for caller-defined metadata.
+Extended attributes — a `string → string` map for caller-defined metadata. Keys starting with `_sys.` are read-only [system attribute](/features/memorylake/api-reference/library/overview#system-attributes)s and are silently ignored.
 </ParamField>
 
 </Tab>
@@ -65,7 +69,7 @@ Must be `"file"`.
 </ParamField>
 
 <ParamField body="parent_item_id" type="string" required>
-Parent folder — `MY_SPACE` or any folder's `item_id`.
+Parent folder — any folder's `item_id`, or an alias such as `MY_SPACE` or `PERSONAL_SPACE`.
 </ParamField>
 
 <ParamField body="name" type="string" required>
@@ -103,6 +107,11 @@ Behavior if the name already exists in `parent_item_id`:
 - `replace` — delete the existing file and create a new one. A **new `item_id`** is issued; prior references to the old ID become stale.
 
 `overwrite` and `replace` only act on an existing **file**: if the item with that name is a folder, the request fails.
+
+Two more conflicts fail with `409`, and nothing is written:
+
+- `replace` fails with `409 DRIVE_REPLACE_STOPPED_INHERITANCE` when the existing file has stopped inheriting permissions from its folder (its `no_inherit` is `true`).
+- `overwrite` and `replace` fail with `409 DRIVE_ITEM_CONFLICT` when another item took the name after your permissions were checked. Retrying is safe.
 </ParamField>
 
 <Warning>
@@ -110,7 +119,7 @@ Behavior if the name already exists in `parent_item_id`:
 </Warning>
 
 <ParamField body="x_attrs" type="object">
-Extended attributes — a `string → string` map for caller-defined metadata.
+Extended attributes — a `string → string` map for caller-defined metadata. Keys starting with `_sys.` are read-only [system attribute](/features/memorylake/api-reference/library/overview#system-attributes)s and are silently ignored.
 </ParamField>
 
 </Tab>

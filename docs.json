@@ -178,7 +178,16 @@
                       "features/memorylake/api-reference/library/delete-item",
                       "features/memorylake/api-reference/library/batch-delete-items",
                       "features/memorylake/api-reference/library/set-item-xattrs",
-                      "features/memorylake/api-reference/library/delete-item-xattrs"
+                      "features/memorylake/api-reference/library/delete-item-xattrs",
+                      {
+                        "group": "Item access",
+                        "pages": [
+                          "features/memorylake/api-reference/library/get-item-access",
+                          "features/memorylake/api-reference/library/grant-item-access",
+                          "features/memorylake/api-reference/library/remove-item-access",
+                          "features/memorylake/api-reference/library/set-item-inheritance"
+                        ]
+                      }
                     ]
                   },
                   {
@@ -868,7 +877,16 @@
                       "zh/features/memorylake/api-reference/library/delete-item",
                       "zh/features/memorylake/api-reference/library/batch-delete-items",
                       "zh/features/memorylake/api-reference/library/set-item-xattrs",
-                      "zh/features/memorylake/api-reference/library/delete-item-xattrs"
+                      "zh/features/memorylake/api-reference/library/delete-item-xattrs",
+                      {
+                        "group": "条目访问权限",
+                        "pages": [
+                          "zh/features/memorylake/api-reference/library/get-item-access",
+                          "zh/features/memorylake/api-reference/library/grant-item-access",
+                          "zh/features/memorylake/api-reference/library/remove-item-access",
+                          "zh/features/memorylake/api-reference/library/set-item-inheritance"
+                        ]
+                      }
                     ]
                   },
                   {

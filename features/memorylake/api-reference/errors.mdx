@@ -89,7 +89,9 @@ response without guessing:
   resource that was already removed or was never there answers `200`, so a repeated delete is safe
   to retry. If you could delete a resource only through a grant on that resource itself, rather than
   through your role, the grant is removed with the resource, so deleting it again answers `403`.
-  Deleting a knowledge entry that does not exist currently answers `400`.
+  Deleting a knowledge entry that does not exist currently answers `400`. Library items differ:
+  deleting one that is not there may answer `404`, so retry a Library delete with `allow_missing`
+  (see [Delete Item](/features/memorylake/api-reference/library/delete-item#retrying)).
 </Note>
 
 On team, member, invitation, API key, access-control, usage, billing and IM integration endpoints, a missing permission is answered with `403`, `ACCESS_DENIED` and the message `permission denied`, without a `data` object; the permission each endpoint needs is listed on its page.
@@ -114,7 +116,17 @@ Some changes would give someone an admin role, or take access away from an admin
 | Error Code | Description |
 |------------|-------------|
 | `NOT_FOUND` | Resource not found |
-| `DRIVE_ITEM_CONFLICT` | Drive item name conflict, e.g. file or folder with the same name already exists |
+| `DRIVE_ITEM_CONFLICT` | Drive item name conflict, e.g. file or folder with the same name already exists, or another item took the name during an `overwrite` / `replace` (retrying is safe) |
+| `DRIVE_ITEM_ACCESS_DENIED` | The Library item is there, but your permissions on it do not allow the request, for example you can neither open it nor pass through it. Whoever manages it can grant you access. See [Item permissions](/features/memorylake/api-reference/library/overview#item-permissions) |
+| `DRIVE_DELETE_BLOCKED` | A folder holds items you may not delete, so nothing was deleted. `data` names the blocking items: see [Delete Item](/features/memorylake/api-reference/library/delete-item#errors) |
+| `DRIVE_ROOT_WRITE_REFUSED` | Nothing can be created or uploaded directly under the Library root, which holds only the spaces and connected libraries |
+| `DRIVE_FOLDER_DEPTH_LIMIT_EXCEEDED` | Creating the item would nest a folder deeper than the Library allows |
+| `DRIVE_SYSTEM_FOLDER_PROTECTED` | The request is not allowed on this system folder, for example deleting the Library root or the top folder of a space |
+| `DRIVE_REPLACE_STOPPED_INHERITANCE` | `name_conflict_strategy: replace` would replace a file that has stopped inheriting permissions from its folder. Nothing was written |
+| `DRIVE_PERSONAL_ACCOUNT_NO_GRANTS` | Access to items cannot be changed in a personal account, which has only its owner |
+| `DRIVE_SYSTEM_GRANT_LOCKED` | The access was set by the system and cannot be changed or removed here |
+| `DRIVE_GRANT_EXCEEDS_OWN_PERMISSIONS` | The access would give an action you don't have on the item yourself. See `capabilities.grantable` in [Get Item Access](/features/memorylake/api-reference/library/get-item-access) |
+| `DRIVE_GRANTEE_NOT_MEMBER` | The member, role or access group to grant access to is not in the team |
 | `INVALID_ARGUMENT` | Invalid input: parameter validation, type mismatch, or malformed body |
 | `CONNECTOR_NOT_LINKED` | Third-party connector (WPS, Lark, etc.) not yet authorized |
 | `STATE_NOT_READY` | Resource exists but its current state does not allow the operation |
@@ -137,6 +149,8 @@ Some changes would give someone an admin role, or take access away from an admin
 | `AGENT_OPERATION_NOT_SUPPORTED` | The operation needs an agent whose runtime MemoryLake hosts: versions, forking and A2A are only available for `INTERNAL` agents, not `EXTERNAL` ones. Unlike `STATE_NOT_READY`, retrying will not help |
 | `TENANT_CREATION_LIMIT_REACHED` | The key's owner already has as many teams as they may create |
 | `ORG_TENANT_CREATION_DISABLED` | Creating teams is not available on this deployment |
+| `AUTHORIZATION_UNAVAILABLE` | Permissions could not be checked right now. This is not a refusal: wait a few seconds and send the same request again |
+| `FEATURE_NOT_ENABLED` | The feature this endpoint belongs to is not turned on in this deployment |
 | `INTERNAL_ERROR` | Unexpected server-side error |
 
 ## Error Handling Best Practices

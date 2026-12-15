@@ -37,7 +37,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/api/v2/projects/proj-e
   <ResponseField name="memory_id" type="string">Memory ID</ResponseField>
   <ResponseField name="current_memory" type="string">Current memory content</ResponseField>
   <ResponseField name="trace" type="array">
-  Array of change history entries
+  The complete change history of the memory, most recent first
   <Expandable title="Trace entry">
     <ResponseField name="history_id" type="string">History entry ID</ResponseField>
     <ResponseField name="event_type" type="string">Event type (e.g. `ADD`, `UPDATE`, `DELETE`)</ResponseField>

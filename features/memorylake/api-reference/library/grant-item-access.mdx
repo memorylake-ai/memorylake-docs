@@ -1,0 +1,106 @@
+---
+title: "Grant Item Access"
+description: "Give a member, a role, an access group or everyone permissions on a Library item"
+---
+
+```
+PUT /openapi/memorylake/api/v1/drives/items/{item_id}/access
+```
+
+Gives a member, a role, an access group or everyone the permissions in `granted` on a file or folder: packages, single actions, or both. Everything already granted to that subject directly on this item is replaced. Every other subject's access stays as it is, and so does access inherited from the folders above. Granting what is already so changes nothing. To take access away, use [Remove Item Access](/features/memorylake/api-reference/library/remove-item-access).
+
+The answer is the item's access after the change, as [Get Item Access](/features/memorylake/api-reference/library/get-item-access) returns it. When the change was made but the access could not be read back, the answer is still `200`, with `access_unavailable: true` and no `entries`: get them a few seconds later with Get Item Access. You don't need to send the change again.
+
+<Note>
+This endpoint works only where [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are turned on. Where they are off, it answers `403 FEATURE_NOT_ENABLED`, except to callers with the drive management permission.
+</Note>
+
+<Note>
+**Permission required:** `memorylake:drive_item:assign` on the item. This is a permission on the item, not a role permission: it is listed in the item's `perms`. You can grant only actions you have on the item yourself: see `capabilities.grantable` in [Get Item Access](/features/memorylake/api-reference/library/get-item-access).
+</Note>
+
+### Path Parameters
+
+<ParamField path="item_id" type="string" required>
+ID of the file or folder. Aliases such as `MY_SPACE` are not accepted.
+</ParamField>
+
+### Request Body
+
+<ParamField body="subject" type="object" required>
+Who gets the access: `{"type": "member", "id": "<principal_id>"}`, `{"type": "role", "id": "<key>"}`, `{"type": "access_group", "id": "<group_id>"}` or `{"type": "all"}`. See [Subjects](#subjects).
+
+<Expandable title="subject">
+  <ParamField body="type" type="string" required>`member`: one member. `role`: everyone holding a role. `access_group`: everyone in an access group. `all`: everyone on the team.</ParamField>
+  <ParamField body="id" type="string">Required for `member`, `role` and `access_group`; leave it out for `all`. For `member`: the member's `principal_id`. For `role`: the role's `key` (`tenant_owner`, `tenant_admin`, `tenant_member` or `tenant_custom_…`). For `access_group`: the access group's `group_id`.</ParamField>
+</Expandable>
+</ParamField>
+
+<ParamField body="granted" type="string[]" required>
+The permissions to grant, by ID: packages, single actions, or both mixed. See [Packages and actions](#packages-and-actions). Replaces everything granted to the subject directly on the item. Kept as written (an ID given twice is kept once; a package and one of its actions are both kept) and answered as `granted`. Every action these give must be one you have on the item.
+</ParamField>
+
+<ParamField body="reason" type="string">
+Why, for the operation log. Optional, at most 255 characters.
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/sc-5c6bf0f82d624a20a6fa4696997bdd46:7d8cf1e93f634b31b5/access' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "subject": { "type": "member", "id": "42fbbd89934900ebbc74814c49f009d2" },
+    "granted": ["pkg:memorylake:drive_item_write"],
+    "reason": "HR files are edited by HR"
+  }'
+```
+</RequestExample>
+
+### Packages and actions
+
+| ID | Gives |
+|---|---|
+| `pkg:memorylake:drive_item_read` | Can view: `memorylake:drive_item:read` |
+| `pkg:memorylake:drive_item_write` | Can edit: the above, plus `memorylake:drive_item:modify`, `memorylake:drive_item:add` and `memorylake:drive_item:delete` |
+| `pkg:memorylake:drive_item_manage` | Full access: the above, plus `memorylake:drive_item:assign` (change who has access) |
+| `memorylake:drive_item:read`, `memorylake:drive_item:modify`, `memorylake:drive_item:add`, `memorylake:drive_item:delete`, `memorylake:drive_item:assign` | Only itself. For example, `["memorylake:drive_item:add"]` alone lets the subject upload into a folder it cannot see. |
+
+What each action allows is listed under [Item permissions](/features/memorylake/api-reference/library/overview#item-permissions). `memorylake:drive_item:inherit` cannot be granted: only callers with the drive management permission can stop or resume inheriting.
+
+### Subjects
+
+Each subject ID is exactly as the team's [members](/features/memorylake/api-reference/members/list-members), [roles](/features/memorylake/api-reference/members/list-roles) and [access groups](/features/memorylake/api-reference/access-control/list-access-groups) lists give it, with nothing added or taken away. Answers write subjects the same way, so look up names in the same lists.
+
+| `type` | `id` | Who |
+|---|---|---|
+| `member` | The member's `principal_id` from [List Members](/features/memorylake/api-reference/members/list-members) | One member |
+| `role` | The role's `key` from [List Roles](/features/memorylake/api-reference/members/list-roles): `tenant_owner`, `tenant_admin`, `tenant_member`, or `tenant_custom_…` for a custom role | Everyone with that role |
+| `access_group` | The access group's `group_id` from [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) | The members of that access group |
+| `all` | None: send `{"type": "all"}` without `id` | Everyone on the team: the owner, the administrators, the members, holders of custom roles and [virtual members](/features/memorylake/api-reference/members/create-member) |
+
+<Warning>
+The role `tenant_member` covers only those whose role is member: it leaves out the owner, the administrators and holders of custom roles. To grant the whole team, use `{"type": "all"}`.
+</Warning>
+
+### Response
+
+The item's access after the change: the same object as [Get Item Access](/features/memorylake/api-reference/library/get-item-access) returns, or, when it could not be read back, `item_id`, `no_inherit`, `capabilities` (as before the change) and `access_unavailable: true`.
+
+### Errors
+
+In the order they are checked:
+
+| Status | `error_code` | When |
+|---|---|---|
+| 400 | `INVALID_ARGUMENT` | A subject not as described in [Subjects](#subjects); `granted` empty or naming anything but the packages and the actions `read`, `modify`, `add`, `delete` and `assign`; a `level` field, which is no longer accepted |
+| 403 | `FEATURE_NOT_ENABLED` | Item permissions are not on in this deployment. Callers with the drive management permission are not refused. |
+| 403 | `DRIVE_PERSONAL_ACCOUNT_NO_GRANTS` | A personal account: it has only its owner, so access to its items cannot be changed. When the account type cannot be told for now: `503 AUTHORIZATION_UNAVAILABLE`. |
+| 404 | `NOT_FOUND` | No such item in your Library, or it is in the trash |
+| 403 | `DRIVE_ITEM_ACCESS_DENIED` | An item you cannot open, including a folder you only pass through on the way to something shared with you |
+| 403 | `DRIVE_SYSTEM_FOLDER_PROTECTED` | The Library root, the team space itself (its access is set in the team settings), a connector's space, or an item in a mounted storage |
+| 403 | `DRIVE_SYSTEM_GRANT_LOCKED` | Access that the system sets |
+| 403 | `DRIVE_ITEM_ACCESS_DENIED` | You don't have `memorylake:drive_item:assign` on the item |
+| 403 | `DRIVE_GRANT_EXCEEDS_OWN_PERMISSIONS` | `granted` gives an action you don't have on the item, or the subject's current access there does. See `capabilities.grantable`. |
+| 400 | `DRIVE_GRANTEE_NOT_MEMBER` | A member, role or access group that is not in the team |
+| 503 | `AUTHORIZATION_UNAVAILABLE` | Access could not be read before the change, or the change could not be written, for now. No `Retry-After` is sent: wait a few seconds and send the same request again. Sending it again gives the same result as sending it once. |

@@ -16,6 +16,10 @@ This endpoint only reserves storage and returns URLs — it does not move any by
 <Note>
 **Permission required:** [`drive:item_add`](/features/team-collaboration/permission-reference#upload-and-create-files) · `service`
 
+In a team that has turned on [personal spaces](/features/memorylake/api-reference/library/overview#your-personal-space), you don't need it to upload into your own personal space: pass `parent_item_id`.
+
+When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, nothing is checked when the upload starts, and the role permission above no longer applies: `memorylake:drive_item:add` on the target folder is checked when [Create Item](/features/memorylake/api-reference/library/create-item) creates the file.
+
 **Workflow note:** This is step 1 of the Library upload flow. Step 2 is [Create Item](/features/memorylake/api-reference/library/create-item) (same permission). To then attach the file to a project, call [Import Documents](/features/memorylake/api-reference/v3-documents/import-documents), which additionally requires [`project:doc_add`](/features/team-collaboration/permission-reference#add-a-document-to-a-project).
 </Note>
 
@@ -23,6 +27,10 @@ This endpoint only reserves storage and returns URLs — it does not move any by
 
 <ParamField body="file_size" type="integer" required>
 Total file size in bytes. Minimum `1`. The server uses this to decide the chunk layout — number of parts and each part's byte range.
+</ParamField>
+
+<ParamField body="parent_item_id" type="string">
+The folder the file will be created in: a folder's `item_id` or an [alias](/features/memorylake/api-reference/library/overview#item-id-aliases). Optional: only needed if you lack `drive:item_add` and upload into your own personal space, for example `PERSONAL_SPACE`.
 </ParamField>
 
 <RequestExample>
