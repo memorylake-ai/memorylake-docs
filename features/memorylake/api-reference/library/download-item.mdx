@@ -19,6 +19,12 @@ Downloads the content of a Library file. Usually the response is a `303` redirec
 ID of the file to download. Folders, including `MY_SPACE`, cannot be downloaded.
 </ParamField>
 
+### Query Parameters
+
+<ParamField query="version" type="string">
+Download this version of the file instead of what it is now. Take the value from [List File Versions](/features/memorylake/api-reference/library/list-file-versions) and pass it as it is, URL-encoded. Omit it for the current content. Reading a past version needs no permission beyond reading the file.
+</ParamField>
+
 ### Following the redirect
 
 The storage URL in the `Location` header carries its own signature:
@@ -35,17 +41,24 @@ curl -L 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/sc-5c6
   -o report.pdf
 ```
 
+```bash One version
+curl -L 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/sc-5c6bf0f82d624a20a6fa4696997bdd46:7d8cf1e93f634b31b5/binary?version=2' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -o report-v2.pdf
+```
+
 ```python Python
 import requests
 
 BASE = "https://app.memorylake.ai/openapi/memorylake/api/v1"
 HEADERS = {"Authorization": "Bearer sk_xxxxxx"}
 
-def download_item(item_id: str, path: str) -> None:
-    """Download a Library file to a local path."""
+def download_item(item_id: str, path: str, version: str | None = None) -> None:
+    """Download a Library file, or one version of it, to a local path."""
     resp = requests.get(
         f"{BASE}/drives/items/{item_id}/binary",
         headers=HEADERS,
+        params={"version": version} if version else None,  # requests URL-encodes it
         stream=True,  # follows the 303 and drops your API key on the way
     )
     resp.raise_for_status()
@@ -67,6 +80,10 @@ def download_item(item_id: str, path: str) -> None:
 | Status | Error code | When |
 |--------|------------|------|
 | `400` | `DOWNLOAD_NOT_SUPPORTED` | The item is a folder, or cannot be downloaded for another reason |
+| `400` | `DRIVE_VERSION_UNSUPPORTED` | With `version`: the file's storage does not support past versions. Leave `version` out |
+| `400` | `DRIVE_INVALID_VERSION` | With `version`: the value is not written the way the file's storage writes its versions. Take it from [List File Versions](/features/memorylake/api-reference/library/list-file-versions) as it is |
+| `400` | `INVALID_ARGUMENT` | With `version`: the storage cannot carry out the request for another reason |
+| `404` | `DRIVE_VERSION_NOT_FOUND` | With `version`: the file is there, but it has no such version, or its storage no longer keeps it. List its versions and take one from there |
 | `404` | — | No item with this `item_id` exists. This response has no body |
 
 <ResponseExample>
@@ -81,6 +98,14 @@ Content-Length: 0
   "success": false,
   "message": "This resource does not support download",
   "error_code": "DOWNLOAD_NOT_SUPPORTED"
+}
+```
+
+```json Version not found (404)
+{
+  "success": false,
+  "message": "The file has no version 7 (it never had it, or no longer keeps it)",
+  "error_code": "DRIVE_VERSION_NOT_FOUND"
 }
 ```
 </ResponseExample>

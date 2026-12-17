@@ -1,0 +1,151 @@
+---
+title: "List File Versions"
+description: "List the versions of a file in the Library, newest first"
+---
+
+```
+GET /openapi/memorylake/api/v1/drives/items/{item_id}/versions
+```
+
+Returns the versions of a file, newest first: the first one is the file as it is now. Pass a `version` from this list, exactly as it is, to:
+
+- [Download Item](/features/memorylake/api-reference/library/download-item), to download that version of the file.
+- [Import Documents](/features/memorylake/api-reference/v3-documents/import-documents), to import the file into a project at that version.
+
+Uses cursor pagination: if `continuation_token` is returned, pass it back on the next request to fetch the next page. When the token is absent from the response, you've reached the end.
+
+<Note>
+**Permission required:** [`drive:item_read`](/features/team-collaboration/permission-reference#read-your-files) · `service`
+
+In a team that has turned on [personal spaces](/features/memorylake/api-reference/library/overview#your-personal-space), you don't need it for items in your own personal space.
+
+When [item permissions](/features/memorylake/api-reference/library/overview#item-permissions) are on, your permissions on the file decide instead (`memorylake:drive_item:read`), and the role permission above no longer applies.
+
+There is no separate permission for versions: whoever can read a file can see and read its past versions.
+</Note>
+
+### Which files have versions
+
+Versions come from the storage that holds the file:
+
+| Where the file is | Versions |
+|---|---|
+| Uploaded to MemoryLake | Listed |
+| A connected library from WPS | Listed. Newest first within each page; across pages, in the order WPS gives them |
+| A connected library from Dropbox | Listed. Only the latest 100 revisions, all on one page |
+| A connected library from DingTalk | Listed for uploaded files. A DingTalk online document has none |
+| A connected library from Google Drive or Feishu / Lark | None |
+
+A file whose storage does not support past versions returns `400` (see [Errors](#errors)). Folders have no versions.
+
+### Using a version
+
+- **Pass it as it is.** `version` is an opaque string. Storages write versions differently, so don't parse it, compare it as a number or build one yourself: take it from this list. When you put it in a query string, URL-encode it like any other value.
+- **A version can go away.** A storage may stop keeping old versions. Downloading or importing a version the file no longer has returns `DRIVE_VERSION_NOT_FOUND`: list the versions again and take one from there.
+
+### Path Parameters
+
+<ParamField path="item_id" type="string" required>
+ID of the file. A folder, or an [alias](/features/memorylake/api-reference/library/overview#item-id-aliases) (each names a folder), returns `400 INVALID_ARGUMENT`.
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="page_size" type="integer" default="50">
+Versions per page, 1–50. Defaults to 50 when omitted.
+</ParamField>
+
+<ParamField query="continuation_token" type="string">
+Token returned by the previous call. Omit on the first request.
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/api/v1/drives/items/sc-5c6bf0f82d624a20a6fa4696997bdd46:2a8cf1e93f634b31b7/versions?page_size=50' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+
+```python Python
+import requests
+
+BASE = "https://app.memorylake.ai/openapi/memorylake/api/v1"
+HEADERS = {"Authorization": "Bearer sk_xxxxxx"}
+
+def list_versions(item_id: str):
+    """Yield every version of a file, newest first."""
+    token = None
+    while True:
+        params = {"page_size": 50}
+        if token:
+            params["continuation_token"] = token
+        resp = requests.get(
+            f"{BASE}/drives/items/{item_id}/versions",
+            headers=HEADERS, params=params,
+        ).json()["data"]
+        yield from resp["items"]
+        token = resp.get("continuation_token")
+        if not token:
+            break
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="One page of versions">
+  <ResponseField name="items" type="array">
+  The file's versions, newest first. The first one on the first page is the file as it is now.
+  <Expandable title="Version">
+    <ResponseField name="version" type="string">The version, as the file's storage names it. Pass it as it is to `version` when downloading the file or importing it into a project.</ResponseField>
+    <ResponseField name="size" type="integer">Size of this version in bytes. Absent when the storage does not tell.</ResponseField>
+    <ResponseField name="created_at" type="string">When this version was made, ISO 8601. Absent when the storage does not tell.</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="continuation_token" type="string">Token for the next page. Absent or `null` when this is the last page.</ResponseField>
+</Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Error code | When |
+|--------|------------|------|
+| `400` | `INVALID_ARGUMENT` | The item is a folder or an alias, or `continuation_token` is not one this listing gave out |
+| `400` | `DRIVE_VERSION_UNSUPPORTED` | The file's storage does not support past versions: Google Drive, Feishu / Lark, or a DingTalk online document. A storage that does not say why it refuses answers `INVALID_ARGUMENT` instead |
+| `403` | `DRIVE_ITEM_ACCESS_DENIED` | The file is in the Library, but you may not open it |
+| `404` | `NOT_FOUND` | The file is not in your Library, or is in the trash |
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "version": "3",
+        "size": 10485760,
+        "created_at": "2026-12-16T08:30:00Z"
+      },
+      {
+        "version": "2",
+        "size": 10240000,
+        "created_at": "2026-12-10T02:15:00Z"
+      },
+      {
+        "version": "1",
+        "size": 9830400,
+        "created_at": "2026-12-01T09:00:00Z"
+      }
+    ],
+    "continuation_token": null
+  }
+}
+```
+
+```json Folder (400)
+{
+  "success": false,
+  "message": "Only files have versions, and sc-5c6bf0f82d624a20a6fa4696997bdd46:7d8cf1e93f634b31b5 is a folder",
+  "error_code": "INVALID_ARGUMENT"
+}
+```
+</ResponseExample>
