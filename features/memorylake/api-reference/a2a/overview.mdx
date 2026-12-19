@@ -437,7 +437,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/ws-
 
 A message can carry files next to its text, in three ways:
 
-- **A Library file.** Pass the file's `uri` (`drive://…`), as returned by [List Items](/features/memorylake/api-reference/library/list-items) or [Get Item](/features/memorylake/api-reference/library/get-item).
+- **A Library file.** Pass the file's `uri` (`drive://…`), as returned by [List Items](/features/memorylake/api-reference/library/list-items) or [Get Item](/features/memorylake/api-reference/library/get-item). File parts don't take a version: a `drive://` URI with a query, such as `?version=2`, is rejected with `400 INVALID_ARGUMENT`. To have the agent read a past version, [import the file at that version](/features/memorylake/api-reference/v3-documents/import-documents#importing-a-file-at-a-version) and reference the document with `document://`.
 - **Inline content.** Pass the file's bytes, base64-encoded (standard or URL-safe; a `data:<type>;base64,` prefix is also accepted). Give the file a `name` with its extension, or its MIME type, so MemoryLake can tell what kind of document it is.
 - **A document already in a project.** Pass `document://{projectId}/{documentId}`, where `documentId` is the document's `id` as returned by [List Documents](/features/memorylake/api-reference/v3-documents/list-documents) or [Get Document](/features/memorylake/api-reference/v3-documents/get-document). The agent reads the document where it is, without importing it again. See [Reference project documents](#reference-project-documents).
 
@@ -445,6 +445,7 @@ Library files and inline content are imported into a project as documents, and t
 
 - **They need a project to go to.** They're imported into the project named by `fileImportProjectId`, or, when you leave it out, into the conversation's primary read-write project (the first of `readWriteProjectIds`). Later messages in a conversation don't have to name the read-write projects again: the ones stored on the conversation are used. If there is no project to import into, the request fails with `400`.
 - **Permission:** `project:doc_add` on the project the files are imported into, checked on every message that carries such files, not only the first message of a conversation.
+- **A file that project keeps at a version can't be attached by its `drive://` URI.** A project holds one document per file (see [One document per file](/features/memorylake/api-reference/v3-documents/import-documents#one-document-per-file)). When the project files are imported into already has the file's document kept at a version (`drive_item.version`), a `drive://` URI would refer to the file as it is now while the agent reads that version, so the request fails with `409 DOCUMENT_VERSION_CONFLICT` and the agent doesn't run. `data.document_id` names the document, and `data.version` its version. Reference it with `document://{projectId}/{documentId}` instead, or delete it to attach the file as it is.
 - **Inline files are also saved to your Library, on every send.** Each inline file is saved as a new file at the top level of your personal space (`PERSONAL_SPACE`; until your team turns on personal spaces, and in a personal account, that is `MY_SPACE`), as well as being imported into the project. Sending the same file again saves another copy, and a name that is already taken gets a suffix: `report.pdf`, `report_1.pdf`, `report_2.pdf`, and so on. Copies aren't deduplicated or cleaned up, so delete the ones you no longer need with [Delete Item](/features/memorylake/api-reference/library/delete-item). Saving them needs the [`drive:item_add`](/features/team-collaboration/permission-reference#upload-and-create-files) permission. To attach a file without making a new copy each time, upload it to the Library once and pass its `uri`.
 - **Supported types** include PDF, Word, Excel, PowerPoint, CSV and TSV, plain text, Markdown, and images (PNG, JPEG, GIF, BMP, WebP, TIFF). A file of another type is rejected with `400`. For an inline file, the type comes from the extension in `name`, or from the MIME type when the name has no supported extension.
 
@@ -559,6 +560,7 @@ A `document://{projectId}/{documentId}` reference points the agent at a document
 
 - **The project must be one of this request's projects:** a read-write project of the conversation, or one of this message's `readOnlyProjectIds`. Otherwise the request fails with `400`. To reference a document from another project, add that project to `readOnlyProjectIds`; keep in mind that the agent can then search the whole project, not only the document you referenced.
 - **No extra permission.** What the project already requires as a read-write or read-only project is all a reference needs.
+- **A document kept at a version** (`drive_item.version`) can be referenced like any other. The agent reads the version the document was processed from, not the file as it is now.
 - **The document must be a file that can be read.**
   - `404` when the document isn't in that project, or when the project is one of this request's projects but has been deleted.
   - `400` when the document isn't a file (its `document_type` isn't `drive_file`), or its processing failed (`status` is `error`).
@@ -722,6 +724,7 @@ To get the answer of a task you didn't wait for, subscribe to it: `GET {baseUrl}
 | 402 | `QUOTA_EXCEEDED` | Your quota is used up. |
 | 403 | `ACCESS_DENIED` | You lack a permission the request needs. |
 | 404 | `NOT_FOUND` | The agent, or a project or document the request names, doesn't exist or isn't in this workspace. |
+| 409 | `DOCUMENT_VERSION_CONFLICT` | A `drive://` file part names a file that the project it is imported into keeps at a version. See [Attach files](#attach-files). |
 
 **The agent rejects the request.** The agent's own rejections follow the A2A specification and reach you exactly as the agent sent them, status code and body included.
 

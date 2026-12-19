@@ -48,7 +48,7 @@ Folder name, e.g. `Q2 Reports`.
 <ParamField body="name_conflict_strategy" type="string" default="rename">
 Behavior if the name already exists in `parent_item_id`:
 
-- `rename` *(default)* — append a numeric suffix (`Q2 Reports_1`).
+- `rename` *(default)* — append a numeric suffix at the end of the name (`Q2 Reports_1`, `release.2026_1`).
 - `deny` — fail with `409 DRIVE_ITEM_CONFLICT`.
 </ParamField>
 
@@ -103,7 +103,7 @@ Behavior if the name already exists in `parent_item_id`:
 
 - `rename` *(default)* — append a numeric suffix (`report_1.pdf`).
 - `deny` — fail with `409 DRIVE_ITEM_CONFLICT`.
-- `overwrite` — overwrite the existing file's content in the Library. The existing `item_id` is **preserved**.
+- `overwrite` — overwrite the existing file's content in the Library. The existing `item_id` is **preserved**. On a file uploaded to MemoryLake, the earlier content stays as a past version (see [List File Versions](/features/memorylake/api-reference/library/list-file-versions)). To overwrite a file by its ID, or rename it in the same step, use [Overwrite File Content](/features/memorylake/api-reference/library/overwrite-item-content).
 - `replace` — delete the existing file and create a new one. A **new `item_id`** is issued; prior references to the old ID become stale.
 
 `overwrite` and `replace` only act on an existing **file**: if the item with that name is a folder, the request fails.

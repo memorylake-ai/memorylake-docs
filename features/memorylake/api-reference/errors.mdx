@@ -118,6 +118,10 @@ Some changes would give someone an admin role, or take access away from an admin
 | `NOT_FOUND` | Resource not found |
 | `DRIVE_ITEM_CONFLICT` | Drive item name conflict, e.g. file or folder with the same name already exists, or another item took the name during an `overwrite` / `replace` (retrying is safe) |
 | `DRIVE_ITEM_ACCESS_DENIED` | The Library item is there, but your permissions on it do not allow the request, for example you can neither open it nor pass through it. Whoever manages it can grant you access. See [Item permissions](/features/memorylake/api-reference/library/overview#item-permissions) |
+| `DRIVE_VERSION_NOT_FOUND` | The file is there, but it has no version of that value, or its storage no longer keeps it. List the file's versions and take one from there: see [List File Versions](/features/memorylake/api-reference/library/list-file-versions) |
+| `DRIVE_VERSION_UNSUPPORTED` | The file's storage does not support past versions, so none can be listed or read. Leave `version` out |
+| `DRIVE_INVALID_VERSION` | The version is not written the way the file's storage writes its versions. Take it from the file's version list as it is |
+| `DOCUMENT_VERSION_CONFLICT` | The project already has a document of this file in another state: kept at another version, or following the file while a version was asked for (or the other way around). A project holds one document per file: delete that document and import again, or refer to it by its `document://` URI. See [One document per file](/features/memorylake/api-reference/v3-documents/import-documents#one-document-per-file) |
 | `DRIVE_DELETE_BLOCKED` | A folder holds items you may not delete, so nothing was deleted. `data` names the blocking items: see [Delete Item](/features/memorylake/api-reference/library/delete-item#errors) |
 | `DRIVE_ROOT_WRITE_REFUSED` | Nothing can be created or uploaded directly under the Library root, which holds only the spaces and connected libraries |
 | `DRIVE_FOLDER_DEPTH_LIMIT_EXCEEDED` | Creating the item would nest a folder deeper than the Library allows |
