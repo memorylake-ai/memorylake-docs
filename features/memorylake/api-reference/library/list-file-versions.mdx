@@ -7,7 +7,7 @@ description: "List the versions of a file in the Library, newest first"
 GET /openapi/memorylake/api/v1/drives/items/{item_id}/versions
 ```
 
-Returns the versions of a file, newest first: the first one is the file as it is now. Pass a `version` from this list, exactly as it is, to:
+Returns the versions of a file, newest first: the first one is the file as it is now. Each version also gives the name the file had when that version was written, where it is known. Pass a `version` from this list, exactly as it is, to:
 
 - [Download Item](/features/memorylake/api-reference/library/download-item), to download that version of the file.
 - [Import Documents](/features/memorylake/api-reference/v3-documents/import-documents), to import the file into a project at that version.
@@ -33,7 +33,7 @@ Versions come from the storage that holds the file:
 | Uploaded to MemoryLake | Listed |
 | A connected library from WPS | Listed. Newest first within each page; across pages, in the order WPS gives them |
 | A connected library from Dropbox | Listed. Only the latest 100 revisions, all on one page |
-| A connected library from DingTalk | Listed for uploaded files. A DingTalk online document has none |
+| A connected library from DingTalk | Listed for uploaded files. A DingTalk online document has no file behind it, so it has none |
 | A connected library from Google Drive or Feishu / Lark | None |
 
 A file whose storage does not support past versions returns `400` (see [Errors](#errors)). Folders have no versions.
@@ -42,6 +42,16 @@ A file whose storage does not support past versions returns `400` (see [Errors](
 
 - **Pass it as it is.** `version` is an opaque string. Storages write versions differently, so don't parse it, compare it as a number or build one yourself: take it from this list. When you put it in a query string, URL-encode it like any other value.
 - **A version can go away.** A storage may stop keeping old versions. Downloading or importing a version the file no longer has returns `DRIVE_VERSION_NOT_FOUND`: list the versions again and take one from there.
+
+### Version names
+
+A version's `name` is the name the file had when that version was written:
+
+- **A later rename doesn't change it.** Renaming a file adds no version, so the newest version's name can differ from the file's name now.
+- **It names what you get from the version.** On a file uploaded to MemoryLake, [downloading a version](/features/memorylake/api-reference/library/download-item) saves it under that version's name, and [importing it into a project](/features/memorylake/api-reference/v3-documents/import-documents#importing-a-file-at-a-version) names the document after it.
+- **It can be `null`.** Files uploaded to MemoryLake and files in Dropbox have a name for every version. WPS and DingTalk don't give one, and a version written to MemoryLake before names were kept has none either.
+
+A new version is written each time a file's content changes: on a file uploaded to MemoryLake, that is [overwriting its content](/features/memorylake/api-reference/library/overwrite-item-content), or [creating a file](/features/memorylake/api-reference/library/create-item) with `name_conflict_strategy` `overwrite` over it. Overwriting a file with the content it already has adds no version.
 
 ### Path Parameters
 
@@ -97,6 +107,7 @@ def list_versions(item_id: str):
   The file's versions, newest first. The first one on the first page is the file as it is now.
   <Expandable title="Version">
     <ResponseField name="version" type="string">The version, as the file's storage names it. Pass it as it is to `version` when downloading the file or importing it into a project.</ResponseField>
+    <ResponseField name="name" type="string">The name the file had when this version was written. `null` when it is not known: see [Version names](#version-names).</ResponseField>
     <ResponseField name="size" type="integer">Size of this version in bytes. Absent when the storage does not tell.</ResponseField>
     <ResponseField name="created_at" type="string">When this version was made, ISO 8601. Absent when the storage does not tell.</ResponseField>
   </Expandable>
@@ -109,8 +120,8 @@ def list_versions(item_id: str):
 
 | Status | Error code | When |
 |--------|------------|------|
-| `400` | `INVALID_ARGUMENT` | The item is a folder or an alias, or `continuation_token` is not one this listing gave out |
-| `400` | `DRIVE_VERSION_UNSUPPORTED` | The file's storage does not support past versions: Google Drive, Feishu / Lark, or a DingTalk online document. A storage that does not say why it refuses answers `INVALID_ARGUMENT` instead |
+| `400` | `INVALID_ARGUMENT` | The item is a folder, an alias, or a DingTalk online document (which has no file behind it), or `continuation_token` is not one this listing gave out |
+| `400` | `DRIVE_VERSION_UNSUPPORTED` | The file's storage does not support past versions: Google Drive or Feishu / Lark |
 | `403` | `DRIVE_ITEM_ACCESS_DENIED` | The file is in the Library, but you may not open it |
 | `404` | `NOT_FOUND` | The file is not in your Library, or is in the trash |
 
@@ -122,16 +133,19 @@ def list_versions(item_id: str):
     "items": [
       {
         "version": "3",
+        "name": "Q4 report.pdf",
         "size": 10485760,
         "created_at": "2026-12-16T08:30:00Z"
       },
       {
         "version": "2",
+        "name": "Q4 report draft.pdf",
         "size": 10240000,
         "created_at": "2026-12-10T02:15:00Z"
       },
       {
         "version": "1",
+        "name": "Q4 report draft.pdf",
         "size": 9830400,
         "created_at": "2026-12-01T09:00:00Z"
       }

@@ -23,6 +23,8 @@ ID of the file to download. Folders, including `MY_SPACE`, cannot be downloaded.
 
 <ParamField query="version" type="string">
 Download this version of the file instead of what it is now. Take the value from [List File Versions](/features/memorylake/api-reference/library/list-file-versions) and pass it as it is, URL-encoded. Omit it for the current content. Reading a past version needs no permission beyond reading the file.
+
+For a file uploaded to MemoryLake, the download is named as that version was named (its `name` in the version list), or as the file is named now when the version has no name. Files in a connected library are named by their storage.
 </ParamField>
 
 ### Following the redirect
@@ -32,7 +34,7 @@ The storage URL in the `Location` header carries its own signature:
 - **Request it without your API key.** Storage rejects a request that also carries an `Authorization` header. `curl -L` and Python `requests` drop the header for you when they follow the redirect. If your HTTP client forwards headers on redirect, turn automatic redirects off and request the `Location` URL yourself.
 - **Use it right away.** The URL expires after a short time. When you need the file again later, call this endpoint again instead of saving the URL.
 
-The file downloads as an attachment named after the Library item.
+The file downloads as an attachment named after the Library item (with `version`, see above).
 
 <RequestExample>
 ```bash cURL

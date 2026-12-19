@@ -58,7 +58,7 @@ Items to import, each optionally at one version of the file.
 A project holds one document per file, in one of two states:
 
 - **Following the file.** Imported without a version: from `drive_item_ids`, or a `drive_items` entry without `version`. It is processed from the file as it is.
-- **Kept at a version.** Imported with a `version`. It is processed from that version and keeps it: [Get Document](/features/memorylake/api-reference/v3-documents/get-document) shows it as `drive_item.version`, and [Download Document](/features/memorylake/api-reference/v3-documents/download-document) downloads that version.
+- **Kept at a version.** Imported with a `version`. It is processed from that version and keeps it: [Get Document](/features/memorylake/api-reference/v3-documents/get-document) shows it as `drive_item.version`, and [Download Document](/features/memorylake/api-reference/v3-documents/download-document) downloads that version. It is named after the version, not the file: see [Importing a file at a version](#importing-a-file-at-a-version).
 
 A document's state never changes. To keep it at another version, or to make it follow the file again, [delete the document](/features/memorylake/api-reference/v3-documents/delete-documents) and import the file again.
 
@@ -74,13 +74,17 @@ A file named in the request that is also inside a requested folder is imported o
 
 ### Importing a file at a version
 
-Name the file in `drive_items` with a `version` from [List File Versions](/features/memorylake/api-reference/library/list-file-versions). Each file asked for at a version is checked first. One that fails the check is reported as `failed` on its own, and the other items are still imported:
+Name the file in `drive_items` with a `version` from [List File Versions](/features/memorylake/api-reference/library/list-file-versions).
+
+The document takes its name, and its type, from the name the file had when that version was written (the version's [`name`](/features/memorylake/api-reference/library/list-file-versions#version-names)), or from the file's name now when the version has no name. So a file renamed from `notes.txt` to `notes.md` since that version is imported as `notes.txt`, a text document.
+
+Each file asked for at a version is checked first. One that fails the check is reported as `failed` on its own, and the other items are still imported:
 
 - `DRIVE_VERSION_NOT_FOUND` — the file has no such version, or its storage no longer keeps it.
 - `DRIVE_INVALID_VERSION` — the value is not written the way the file's storage writes its versions.
 - `DRIVE_VERSION_UNSUPPORTED` — the file's storage does not support past versions.
 - `DRIVE_ITEM_ACCESS_DENIED` — you may not read the file.
-- `INVALID_ARGUMENT` — the item is a folder. Only files have versions.
+- `INVALID_ARGUMENT` — the item is a folder (only files have versions), or the version's name gives a file type that can't be imported.
 
 A file the project already has is answered from its document and not checked again. So submitting the same request again stays safe: a version an earlier import kept comes back as `duplicate`, even once the storage no longer keeps that version.
 
@@ -137,7 +141,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/ws-
     - `DRIVE_ITEM_ACCESS_DENIED` — the item or folder is in the Library but you may not open it. Whoever manages it can grant you access.
     - `CONNECTOR_UNAUTHORIZE` — the authorization of a connected folder has expired. Reconnect it and import again.
     - `AUTHORIZATION_UNAVAILABLE` — the permissions on the item or folder could not be checked right now. This is not a refusal: submit the same request again later.
-    - `INVALID_ARGUMENT` — the file type is not supported, or a version was given for a folder.
+    - `INVALID_ARGUMENT` — the file type is not supported (for a file asked for at a version, the type its name had then), or a version was given for a folder.
     - `DRIVE_VERSION_NOT_FOUND` — the file has no such version, or its storage no longer keeps it. List its versions and take one from there.
     - `DRIVE_VERSION_UNSUPPORTED` — the file's storage does not support past versions. Leave `version` out.
     - `DRIVE_INVALID_VERSION` — the version is not written the way the file's storage writes them. Take it from the file's version list as it is.

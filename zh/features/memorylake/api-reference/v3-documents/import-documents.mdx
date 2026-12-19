@@ -58,7 +58,7 @@ POST /openapi/memorylake/api/v3/workspaces/{workspaceId}/projects/{projectId}/me
 一个项目里，一个文件只有一份文档，处于以下两种状态之一：
 
 - **跟随文件。** 导入时没有指定版本：来自 `drive_item_ids`，或 `drive_items` 中不带 `version` 的项。文档按文件现在的内容处理。
-- **固定某一版。** 导入时指定了 `version`。文档按这一版处理，并一直固定在这一版：[获取文档](/zh/features/memorylake/api-reference/v3-documents/get-document)以 `drive_item.version` 返回它，[下载文档](/zh/features/memorylake/api-reference/v3-documents/download-document)下载的也是这一版。
+- **固定某一版。** 导入时指定了 `version`。文档按这一版处理，并一直固定在这一版：[获取文档](/zh/features/memorylake/api-reference/v3-documents/get-document)以 `drive_item.version` 返回它，[下载文档](/zh/features/memorylake/api-reference/v3-documents/download-document)下载的也是这一版。文档以这一版命名，而不是以文件现在的名称命名：见[按版本导入文件](#按版本导入文件)。
 
 文档的状态不会改变。要换成另一版，或改回跟随文件，请先[删除这份文档](/zh/features/memorylake/api-reference/v3-documents/delete-documents)，再重新导入文件。
 
@@ -74,13 +74,17 @@ POST /openapi/memorylake/api/v3/workspaces/{workspaceId}/projects/{projectId}/me
 
 ### 按版本导入文件
 
-在 `drive_items` 中写出文件，并带上从[列出文件版本](/zh/features/memorylake/api-reference/library/list-file-versions)取得的 `version`。指定了版本的文件会先逐个检查，未通过检查的单独以 `failed` 报告，其余条目照常导入：
+在 `drive_items` 中写出文件，并带上从[列出文件版本](/zh/features/memorylake/api-reference/library/list-file-versions)取得的 `version`。
+
+文档的名称和类型，取自写入这一版时文件的名称（这一版的 [`name`](/zh/features/memorylake/api-reference/library/list-file-versions#版本名称)）；这一版没有名称时，取自文件现在的名称。比如文件在那一版之后从 `notes.txt` 改名为 `notes.md`，导入的文档名为 `notes.txt`，按文本文档处理。
+
+指定了版本的文件会先逐个检查，未通过检查的单独以 `failed` 报告，其余条目照常导入：
 
 - `DRIVE_VERSION_NOT_FOUND` — 文件没有这个版本，或存储已不再保留它。
 - `DRIVE_INVALID_VERSION` — 取值不符合文件所在存储的版本写法。
 - `DRIVE_VERSION_UNSUPPORTED` — 文件所在的存储不支持历史版本。
 - `DRIVE_ITEM_ACCESS_DENIED` — 您无权读取该文件。
-- `INVALID_ARGUMENT` — 该条目是文件夹。只有文件有版本。
+- `INVALID_ARGUMENT` — 该条目是文件夹（只有文件有版本），或按这一版的名称得出的文件类型不能导入。
 
 项目里已有的文件直接按它的文档给出结果，不再检查版本。因此再次提交相同的请求仍然安全：之前导入时固定的版本会以 `duplicate` 返回，即使存储已不再保留那一版。
 
@@ -137,7 +141,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/ws-
     - `DRIVE_ITEM_ACCESS_DENIED` — 条目或文件夹在文件库中，但您无权打开。管理它的人可以授予您访问权限。
     - `CONNECTOR_UNAUTHORIZE` — 已连接文件夹的授权已过期。重新连接后再导入。
     - `AUTHORIZATION_UNAVAILABLE` — 暂时无法检查该条目或文件夹的权限。这不是拒绝：稍后再提交一次相同的请求即可。
-    - `INVALID_ARGUMENT` — 不支持该文件类型，或给文件夹指定了版本。
+    - `INVALID_ARGUMENT` — 不支持该文件类型（按版本导入的文件，看的是它在那一版时名称所对应的类型），或给文件夹指定了版本。
     - `DRIVE_VERSION_NOT_FOUND` — 文件没有这个版本，或存储已不再保留它。重新列出版本，从中取一个。
     - `DRIVE_VERSION_UNSUPPORTED` — 文件所在的存储不支持历史版本。去掉 `version`。
     - `DRIVE_INVALID_VERSION` — 版本的写法不符合文件所在存储的写法。请从文件的版本列表中原样取值。

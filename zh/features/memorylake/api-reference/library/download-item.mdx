@@ -23,6 +23,8 @@ GET /openapi/memorylake/api/v1/drives/items/{item_id}/binary
 
 <ParamField query="version" type="string">
 下载文件的这一版，而不是它现在的内容。取值来自[列出文件版本](/zh/features/memorylake/api-reference/library/list-file-versions)，原样传入，做 URL 编码。省略时下载当前内容。读取历史版本不需要读文件以外的权限。
+
+对上传到 MemoryLake 的文件，下载的文件以这一版的名称命名（版本列表中的 `name`）；这一版没有名称时，用文件现在的名称。连接的文件库中的文件，由其存储决定文件名。
 </ParamField>
 
 ### 跟随跳转
@@ -32,7 +34,7 @@ GET /openapi/memorylake/api/v1/drives/items/{item_id}/binary
 - **请求它时不要带你的 API Key。** 如果请求同时带了 `Authorization` 头，存储会拒绝。`curl -L` 和 Python 的 `requests` 跟随跳转时会自动去掉这个头。如果你的 HTTP 客户端跟随跳转时会转发请求头，请关闭自动跳转，自己去请求 `Location` 里的地址。
 - **拿到后立即使用。** 这个地址很快会过期。之后还需要这个文件时，请重新调用本接口，不要保存这个地址。
 
-文件会以附件形式下载，文件名与文件库中的条目名称相同。
+文件会以附件形式下载，文件名与文件库中的条目名称相同（带 `version` 时见上文）。
 
 <RequestExample>
 ```bash cURL

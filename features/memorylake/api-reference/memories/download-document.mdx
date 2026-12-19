@@ -9,7 +9,7 @@ GET /openapi/memorylake/api/v1/projects/{id}/documents/{documentId}/download
 
 Downloads the binary content of a project document. The response is either a `303` redirect to the storage download URL, or streamed binary content.
 
-A document imported at a version (`drive_item.version`) downloads that version of the file; any other document downloads the file as it is now. If the file's storage no longer keeps that version, the response is `404` with `DRIVE_VERSION_NOT_FOUND`.
+A document imported at a version (`drive_item.version`) downloads that version of the file, named, for a file uploaded to MemoryLake, as that version was named (as the file is named now when the version has no name); any other document downloads the file as it is now. If the file's storage no longer keeps that version, the response is `404` with `DRIVE_VERSION_NOT_FOUND`.
 
 <Note>
 **Permission required:** `project:doc_read` on the project, and `drive:item_read` on the underlying library item.
