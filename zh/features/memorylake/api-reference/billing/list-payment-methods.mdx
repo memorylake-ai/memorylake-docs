@@ -23,10 +23,11 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/payme
 ### 响应
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Payment Method 对象">
+<Expandable title="Payment Method List 对象">
   <ResponseField name="items" type="array">
   当前页的条目列表
   <Expandable title="Payment Method 对象">
+    <ResponseField name="id" type="string">该支付方式在支付服务商处的 ID（须为本团队自己保存的支付方式）</ResponseField>
     <ResponseField name="is_default" type="boolean">用于自动充值和续费</ResponseField>
     <ResponseField name="type" type="string">支付方式类型，例如 `card`</ResponseField>
     <ResponseField name="brand" type="string">卡组织，例如 `visa`</ResponseField>
@@ -48,6 +49,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/payme
   "data": {
     "items": [
       {
+        "id": "adbd077d10738c2e85fc9fb968f2ce05",
         "is_default": true,
         "type": "example",
         "brand": "example",

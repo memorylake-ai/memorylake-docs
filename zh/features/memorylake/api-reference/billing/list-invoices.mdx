@@ -27,6 +27,10 @@ GET /openapi/memorylake/admin/v1/billing/invoices
 上一页返回的令牌
 </ParamField>
 
+<ParamField query="page" type="integer">
+从 1 开始的页码，供按页码翻页的调用方替代 `continuation_token` 使用（响应中的 `total` 给出总页数）。二者只能传其一，不能同时传；都不传时返回第一页。与令牌一样按偏移量分页：翻页期间新建或删除的行可能导致某行出现两次或不出现。（1–1000000）
+</ParamField>
+
 <RequestExample>
 ```bash cURL
 curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoices' \
@@ -37,7 +41,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoi
 ### 响应
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Billing Invoice 对象">
+<Expandable title="Billing Invoice List 对象">
   <ResponseField name="items" type="array">
   当前页的条目列表
   <Expandable title="Billing Invoice 对象">
@@ -47,6 +51,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoi
     <ResponseField name="invoice_pdf_url" type="string">支付服务商自身的 PDF 链接；服务商尚未提供时为 null。GET /billing/invoices/\{invoice_id\}/pdf 始终在本 API 内直接返回 PDF</ResponseField>
     <ResponseField name="number" type="string">票面上印制的发票号码</ResponseField>
     <ResponseField name="order_id" type="string">其所属的订单（GET /billing/orders/\{order_id\}）；没有时为 null</ResponseField>
+    <ResponseField name="resource" type="string">该对象在权限服务中的完整标识 `<product>:<type>:<team>:<id>`。检查权限时原样作为 `resource` 传入，不要自己拼</ResponseField>
     <ResponseField name="status" type="string">发票状态。可选值：`draft`、`open`、`paid`、`uncollectible`、`void`。</ResponseField>
     <ResponseField name="subtotal" type="object">
     税前合计
@@ -91,6 +96,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoi
         "invoice_pdf_url": "https://example.com/invoice_pdf",
         "number": "example",
         "order_id": "98fae70aa1ad919811f9214706e755e1",
+        "resource": "example",
         "status": "draft",
         "subtotal": {
           "amount": 1999,

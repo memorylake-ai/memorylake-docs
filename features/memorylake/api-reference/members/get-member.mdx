@@ -35,8 +35,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members/dbcf9
   <ResponseField name="member_type" type="string">human = joined via invitation, virtual = managed identity created by an owner/admin</ResponseField>
   <ResponseField name="month_used_tokens" type="integer">Tokens consumed by this member in the current calendar month (the number max_tokens is compared against); 0 at the start of each month</ResponseField>
   <ResponseField name="principal_id" type="string">Stable identifier of this member</ResponseField>
-  <ResponseField name="role" type="string">Primary role in this team: tenant_owner | tenant_admin | tenant_member | &lt;custom role&gt;</ResponseField>
-  <ResponseField name="status" type="string">Membership state. One of: `active`, `inactive`.</ResponseField>
+  <ResponseField name="resource" type="string">Full identifier of this object in the permission service, &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;. Pass it unchanged as resource to the access check; do not build it yourself</ResponseField>
+  <ResponseField name="role" type="string">Primary role in this team: tenant_owner | tenant_admin | tenant_member | &lt;custom primary group&gt;</ResponseField>
+  <ResponseField name="status" type="string">Membership state: active, or suspended ([Suspend Member](/features/memorylake/api-reference/members/suspend-member); their API keys in this team are paused)</ResponseField>
   <ResponseField name="used_tokens" type="integer">Tokens consumed by this member since joining (cumulative; never resets)</ResponseField>
   <ResponseField name="email" type="string">Only returned to team owners and admins</ResponseField>
   <ResponseField name="max_tokens" type="integer">Per-member monthly usage limit in tokens (resets on the 1st of each month). Omitted when the member is uncapped.</ResponseField>
@@ -55,6 +56,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members/dbcf9
     "member_type": "human",
     "month_used_tokens": 1200000,
     "principal_id": "42fbbd89934900ebbc74814c49f009d2",
+    "resource": "example",
     "role": "tenant_member",
     "status": "active",
     "used_tokens": 1200000,

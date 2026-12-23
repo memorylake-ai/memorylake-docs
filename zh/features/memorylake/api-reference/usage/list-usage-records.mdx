@@ -63,7 +63,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/records
 ### 响应
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Usage Record 对象">
+<Expandable title="Usage Record List 对象">
   <ResponseField name="items" type="array">
   当前页的条目列表
   <Expandable title="Usage Record 对象">
@@ -71,7 +71,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/records
     <ResponseField name="created_at" type="integer">消耗的记录时间，Unix 秒级时间戳</ResponseField>
     <ResponseField name="id" type="string">记录 ID</ResponseField>
     <ResponseField name="kind" type="string">`model_call` 或 `platform_task`</ResponseField>
-    <ResponseField name="model" type="string">模型名称，或平台操作（`files_process`、`memory_input`、`retrieval_call`、`search_call`）</ResponseField>
+    <ResponseField name="model" type="string">模型名称，或应用计量项的名称（例如 `files_process`、`memory_input`、`retrieval_call`、`search_call`）</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">Prompt（输入）tokens</ResponseField>
     <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
     <ResponseField name="member" type="object">

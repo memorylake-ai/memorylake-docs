@@ -1,0 +1,107 @@
+---
+title: "List Audit Actions"
+description: "The actions you can filter the audit events by: platform actions seen in this team over the last 90 days, and the actions apps installed in this team have registered, with their display names"
+---
+
+```
+GET /openapi/platform/v1/teams/{team}/audit-actions
+```
+
+The actions you can filter the audit events by: platform actions seen in this team over the last 90 days, and the actions apps installed in this team have registered, with their display names.
+
+<Note>
+**Permission required:** `log:read_all` (whole team) or `log:read_self` (your own only)
+</Note>
+
+### Path Parameters
+
+<ParamField path="team" type="string" required>
+ID of the team the API key belongs to
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="app_id" type="string">
+Only this app's actions
+</ParamField>
+
+<ParamField query="q" type="string">
+Only actions whose key or display name contains this (case-insensitive)
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/teams/187aa059784269e334b8ac31b00c0c89/audit-actions' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Audit Action Catalog Entry List object">
+  <ResponseField name="items" type="array">
+  List of items in the current page
+  <Expandable title="Audit Action Catalog Entry object">
+    <ResponseField name="action" type="string"></ResponseField>
+    <ResponseField name="destructive" type="boolean"></ResponseField>
+    <ResponseField name="source" type="object">
+    <Expandable title="Audit Event Source object">
+      <ResponseField name="type" type="string">platform: written by the platform itself; app: reported by an app. More values may be added</ResponseField>
+      <ResponseField name="app_id" type="string">For type app: the app that reported it</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="status" type="string">disabled: the app no longer reports it; past events stay. One of: `active`, `disabled`.</ResponseField>
+    <ResponseField name="display_name" type="string">In the request's language. Absent for platform actions</ResponseField>
+    <ResponseField name="display_names" type="object">Every language registered (app actions)</ResponseField>
+    <ResponseField name="target_types" type="array"></ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="continuation_token" type="string">Token to fetch the next page; absent on the last page</ResponseField>
+  <ResponseField name="total" type="integer">Total number of items matching the filter across all pages; omitted when the count is unavailable</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "action": "member:change_role",
+        "destructive": false,
+        "source": {
+          "type": "platform",
+          "app_id": "b62ec267613b03ea395bf3ec5b3557a7"
+        },
+        "status": "active",
+        "display_name": "Alice",
+        "display_names": {
+          "key": "example"
+        },
+        "target_types": [
+          "example"
+        ]
+      }
+    ],
+    "continuation_token": "eyJvZmZzZXQiOjIwfQ",
+    "total": 1
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | A parameter or the body is invalid |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |

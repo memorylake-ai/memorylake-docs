@@ -30,6 +30,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/even
     <ResponseField name="type" type="string">事件类型，与推送内容中 `type` 字段的值相同</ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="groups" type="array">分组名称，按显示顺序（`api_key`、`member`、`balance`、`subscription`、`export`）；以后可能增加</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -44,6 +45,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/even
         "group": "api_key",
         "type": "example"
       }
+    ],
+    "groups": [
+      "example"
     ]
   }
 }

@@ -1,0 +1,104 @@
+---
+title: "Move Members into a Primary Group"
+description: "Moves members from their current primary groups into this one (a member is in exactly one)"
+---
+
+```
+POST /openapi/memorylake/admin/v1/access-groups/{group_id}/members:move
+```
+
+Moves members from their current primary groups into this one (a member is in exactly one). All or nothing: when any of them cannot be moved — not ranked below you (403 MEMBER_NOT_BELOW_CALLER), an admin-level group and you are not the owner (403 ROLE_REQUIRES_OWNER), a virtual member into an admin-level group (400 ROLE_NOT_FOR_VIRTUAL_MEMBER), the owner (409 STATE_NOT_READY), or someone changed their primary group since you read it (409 ROLE_VERSION_CONFLICT) — nobody is moved, and data.principal_ids names who. Members already in the group are left as they are.
+
+<Note>
+**Permission required:** `member:change_role`
+</Note>
+
+### Path Parameters
+
+<ParamField path="group_id" type="string" required>
+`group_id` of a primary group
+</ParamField>
+
+### Headers
+
+<ParamField header="Idempotency-Key" type="string">
+Optional. Retrying with the same value replays the first result.
+</ParamField>
+
+### Request Body
+
+<ParamField body="items" type="array" required>
+The members to move. All or nothing: when any of them cannot be moved, nobody is
+<Expandable title="Access Group Move Member object">
+  <ParamField body="items[].principal_id" type="string" required>The member</ParamField>
+  <ParamField body="items[].version" type="string">Optional: role_version as [List Members to Move into a Primary Group](/features/memorylake/api-reference/access-control/list-access-group-move-candidates) gave it. When it no longer matches, nothing is moved (409 ROLE_VERSION_CONFLICT, data.principal_ids names them)</ParamField>
+</Expandable>
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups/7013fb5c15cfb29411f040967354b8a3/members:move' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "items": [
+      {
+        "principal_id": "5da1acfd039c64bc9c37f399c1e2ea2b",
+        "version": "example"
+      }
+    ]
+  }'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Access Group Moved List object">
+  <ResponseField name="items" type="array">
+  List of items in the current page
+  <Expandable title="Access Group Moved object">
+    <ResponseField name="from_group_id" type="string">The primary group they left</ResponseField>
+    <ResponseField name="principal_id" type="string">The member</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="continuation_token" type="string">Token to fetch the next page; absent on the last page</ResponseField>
+  <ResponseField name="total" type="integer">Total number of items matching the filter across all pages; omitted when the count is unavailable</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "from_group_id": "710639c7c456c23e726d55a4999a8a6d",
+        "principal_id": "23b6d58cd1197cdc04079711a3223416"
+      }
+    ],
+    "continuation_token": "eyJvZmZzZXQiOjIwfQ",
+    "total": 1
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | A parameter or the body is invalid |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `404` | The resource does not exist |
+| `409` | The request conflicts with the current state, e.g. a duplicate or a limit reached |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |
+| `503` | Temporarily unavailable. Retry later |

@@ -9,14 +9,27 @@ GET /openapi/memorylake/admin/v1/access-groups/{group_id}/access-scope
 
 Returns, per resource type, the instances the group gives its members access to. The `ETag` header identifies this state for a conditional [Set Access Group Access Scope](/features/memorylake/api-reference/access-control/set-access-group-access-scope).
 
+view=full returns what the console's access scope editor shows: per resource type whether the caller can edit it (editable, readonly_reason) and add to it (addable), each instance's name, current level and where it comes from, the subject's own denials (excluded) with the access each one blocks, version (the ETag, unquoted) and subject (with writes_blocked_reason: impersonation, or cannot_act_on_member for a member the caller may not change). view=basic, the default, is unchanged. The ETag is the fingerprint of the subject's access scope rows, limits and denials, the same in both views.
+
+Primary groups: a primary group's access scope limits what its members reach (primary is true in the response); reading it needs permission to manage permission rules.
+
 <Note>
-**Permission required:** `access_group:view`
+**Permission required:** depends on what you send:
+
+- When `group_id` is not a primary group: `access_group:view`
+- When `group_id` is a primary group (`tenant_owner`, `tenant_admin`, `tenant_member` or a custom primary group): `policy:manage`
 </Note>
 
 ### Path Parameters
 
 <ParamField path="group_id" type="string" required>
-Identifier
+Identifier. For a primary group it is the value the role field of members, invitations and virtual members takes (tenant_owner, tenant_admin, tenant_member or a custom key)
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="view" type="string" default="basic">
+basic (default): the scope per type. full: what the console's access scope editor shows — per type whether it can be edited and why not, each instance's name, level and where it comes from, the subject's denials (excluded) with what they block, version and subject. Both views carry the same ETag.
 </ParamField>
 
 <RequestExample>
@@ -32,7 +45,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
 <Expandable title="Access Group Access Scope object">
   <ResponseField name="group_id" type="string">The group</ResponseField>
   <ResponseField name="scopes" type="array">
-  One entry per scopable resource type; a group only ever adds access
+  One entry per scopable resource type. A primary group's scope limits its members; any other group only ever adds access
   <Expandable title="Access Scope Entry object">
     <ResponseField name="mode" type="string">all = every instance; instances = only the listed ones</ResponseField>
     <ResponseField name="resource_type" type="string">Resource type, e.g. memorylake:project (see GET /permission-catalog)</ResponseField>
@@ -51,6 +64,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
     </ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="primary" type="boolean">true for a primary group: its access scope limits what its members reach (like a member's own scope). Other groups' scopes only ever add access</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -80,7 +94,8 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
           }
         ]
       }
-    ]
+    ],
+    "primary": false
   }
 }
 ```

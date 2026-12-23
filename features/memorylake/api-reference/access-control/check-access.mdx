@@ -1,0 +1,81 @@
+---
+title: "Check Access"
+description: "Answers whether the caller (the key's owner) may perform the action on the resource"
+---
+
+```
+POST /openapi/memorylake/admin/v1/access/check
+```
+
+Answers whether the caller (the key's owner) may perform the action on the resource. A refusal is a 200 with allowed=false and a reason code. Any member may ask about themselves. The resource is the full identifier &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt; the owning service returned; a team other than the caller's is a 400 INVALID_ARGUMENT with data.reason team_mismatch. A malformed action or resource, an action of another resource type, or an unregistered resource type or action is a 400 INVALID_ARGUMENT.
+
+<Note>
+**Permission required:** none — any member's key can call this
+</Note>
+
+### Request Body
+
+<ParamField body="action" type="string" required>
+Action name, &lt;product&gt;:&lt;type&gt;.&lt;verb&gt;
+</ParamField>
+
+<ParamField body="resource" type="string" required>
+The resource's full identifier &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;, exactly as the resource field the owning service returned; the team must be the caller's. The id * asks about every resource of the type
+</ParamField>
+
+<ParamField body="channel" type="string">
+Accepted for compatibility; actions are no longer offered per channel, so it does not change the answer. One of: `web`, `openapi`, `internal`, ``.
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access/check' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "action": "memorylake:project.read",
+    "resource": "memorylake:project:tm_1:p_7",
+    "channel": "web"
+  }'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Access Check Result object">
+  <ResponseField name="allowed" type="boolean"></ResponseField>
+  <ResponseField name="catalog_revision" type="integer">Revision of the registered products, resource types and actions</ResponseField>
+  <ResponseField name="policy_revision" type="integer">Always 0: policies no longer carry a revision</ResponseField>
+  <ResponseField name="correlation_id" type="string"></ResponseField>
+  <ResponseField name="reason_code" type="string">Why not: NO_MATCHING_GRANT (nothing grants it) or SCOPE_EXCEEDED (a boundary stops it). EXPLICITLY_DENIED, CONDITION_NOT_MET, ACTION_DISABLED and ACTION_NOT_EXPOSED are no longer returned</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "allowed": false,
+    "catalog_revision": 1,
+    "policy_revision": 1,
+    "correlation_id": "5b55d5ef331a6fd455904f7d5f344792",
+    "reason_code": "example"
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | A parameter or the body is invalid |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |

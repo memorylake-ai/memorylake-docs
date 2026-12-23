@@ -13,7 +13,7 @@ POST /openapi/memorylake/admin/v1/api-keys
 **所需权限：** `service_account:create`（全部 Key）
 
 - 设置了 `member_principal_id` 时：`member:manage_virtual`
-- 目标虚拟成员级别不低于您：其持有 `tenant_admin` 或管理员级自定义角色（403 `MEMBER_NOT_BELOW_CALLER` / `ROLE_REQUIRES_OWNER`）时：仅团队所有者
+- 目标虚拟成员级别不低于您：其持有 `tenant_admin` 或管理员级自定义主组（403 `MEMBER_NOT_BELOW_CALLER` / `ROLE_REQUIRES_OWNER`）时：仅团队所有者
 </Note>
 
 ### 请求头
@@ -28,7 +28,7 @@ POST /openapi/memorylake/admin/v1/api-keys
 Key 的显示名称
 </ParamField>
 
-<ParamField body="allowed_ips" type="array">
+<ParamField body="allowed_cidrs" type="array">
 可选。允许使用此 Key 的客户端 IP 或 CIDR 网段（例如 `10.0.0.1`、`192.168.0.0/16`）。省略或传 `[]` 表示不限制。
 </ParamField>
 
@@ -44,12 +44,32 @@ Key 的显示名称
 可选。模型路由分组。必须是公共分组或所有者自己的分组。
 </ParamField>
 
+<ParamField body="heartbeat" type="object">
+可选。实验性的心跳设置；省略则保持关闭。
+<Expandable title="API Key Heartbeat 对象">
+  <ParamField body="heartbeat.enabled" type="boolean" required>开启或关闭心跳</ParamField>
+  <ParamField body="heartbeat.timeout_seconds" type="integer">心跳超时秒数，30–90；`enabled` 为 `true` 时必填。</ParamField>
+</Expandable>
+</ParamField>
+
 <ParamField body="member_principal_id" type="string">
 可选。为此虚拟成员（来自 POST /members）签发 Key；该 Key 代表该成员。不能指定真人成员。
 </ParamField>
 
 <ParamField body="read_only" type="boolean">
 可选。`true` = 只读 Key：创建、更改或删除任何内容的请求都会被拒绝，返回 403 `API_KEY_READ_ONLY`。默认 `false`（完全访问）。
+</ParamField>
+
+<ParamField body="restricted_grants" type="array">
+可选。该 Key 在 `scopes` 之外还可使用的受限能力：`billing_spend`（会花费资金或改变团队付款方式的操作）。只能在控制台登录后授予。省略表示没有。
+</ParamField>
+
+<ParamField body="scopes" type="array">
+可选。该 Key 可以调用的内容：`app_id` 取 `"*"`（平台 API 以及团队已安装的所有应用）或 `"platform"`（仅平台 API），各自带 `access` 为 read 或 write（write 包含 read）。省略表示完全访问。目前不接受其他 `app_id` 值（422，`data.reason` 为 `scope_app_unsupported`）。
+<Expandable title="API Key Scope 对象">
+  <ParamField body="scopes[].access" type="string" required>read，或 write（包含 read）</ParamField>
+  <ParamField body="scopes[].app_id" type="string" required>`"*"`（平台 API 以及团队已安装的所有应用）或 `"platform"`（仅平台 API）</ParamField>
+</Expandable>
 </ParamField>
 
 <RequestExample>
@@ -60,14 +80,27 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys' \
   -H 'Content-Type: application/json' \
   -d '{
     "name": "Example name",
-    "allowed_ips": [
+    "allowed_cidrs": [
       "example"
     ],
     "backup_group": "example",
     "expires_at": 1760000000,
     "group": "example",
+    "heartbeat": {
+      "enabled": true,
+      "timeout_seconds": 1
+    },
     "member_principal_id": "3c044ef28d3c60180490868efdce0ca8",
-    "read_only": false
+    "read_only": false,
+    "restricted_grants": [
+      "example"
+    ],
+    "scopes": [
+      {
+        "access": "read",
+        "app_id": "09c68194cc9fe23b8b4ad5f96e9cc0ff"
+      }
+    ]
   }'
 ```
 </RequestExample>
@@ -80,7 +113,9 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys' \
   <ResponseField name="key" type="string">完整的 API Key，包含 `sk-` 前缀。请立即保存——读取类端点不会再返回它。</ResponseField>
   <ResponseField name="key_prefix" type="string">Key 主体的前 8 个字符</ResponseField>
   <ResponseField name="name" type="string">显示名称</ResponseField>
+  <ResponseField name="resource" type="string">该对象在权限服务中的完整标识 `<product>:<type>:<team>:<id>`。检查权限时原样作为 `resource` 传入，不要自己拼</ResponseField>
   <ResponseField name="key_suffix" type="string">Key 的后 4 个字符</ResponseField>
+  <ResponseField name="prev_key_expires_at" type="integer">仅[轮换 API Key](/zh/features/memorylake/api-reference/api-keys/rotate-api-key)，且 `old_key_expires_in` 让上一个 Key 继续可用一段时间时返回：上一个 Key 的失效时间，Unix 秒级时间戳。上一个 Key 立即失效时不返回。</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -94,7 +129,9 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys' \
     "key": "sk-f6e5d4c3...redacted...b2a1",
     "key_prefix": "f6e5d4c3",
     "name": "Example name",
-    "key_suffix": "b2a1"
+    "resource": "example",
+    "key_suffix": "b2a1",
+    "prev_key_expires_at": 1760000000
   }
 }
 ```

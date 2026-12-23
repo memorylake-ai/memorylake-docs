@@ -1,0 +1,154 @@
+---
+title: "迁移到 2026 年 12 月版 API"
+description: "团队管理接口在 2026 年 12 月 22 日的变化：旧写法、新写法，以及旧写法可用到什么时候"
+---
+
+团队管理接口在 2026 年 12 月 22 日有一次变化。本页列出每项变化的旧写法、新写法，以及旧写法是否还能用。涉及 `/openapi/memorylake/admin/v1` 和 `/openapi/platform/v1` 下的路径。这些变化不涉及 `/openapi/memorylake/api` 下的接口。
+
+## 一览
+
+| 变化 | 旧写法还能用吗 | 您需要做什么 |
+|---|---|---|
+| [动作路径](#动作路径)改用冒号 | 能，最晚到 2027-02-28 | 在此之前切换 |
+| [查询参数](#查询参数)改名 | 能，最晚到 2027-02-28 | 在此之前切换 |
+| [角色](#角色)改为主组 | **不能** | 立即修改代码 |
+| [审计日志](#审计日志)换了接口 | **不能** | 立即修改代码 |
+| [创建团队](#创建团队)不再签发 Key、不再自动安装应用 | **不能** | 立即修改代码 |
+| [状态值](#状态值)改名 | **不能** | 立即修改代码 |
+| [字段](#字段)改名 | **不能** | 立即修改代码 |
+
+使用仍然可用的旧写法时，响应会带 `Deprecation` 头。记录这些响应，就能找到还需要修改的调用。
+
+## 动作路径
+
+动作现在写在冒号后面，不再用斜杠。旧路径最晚到 2027-02-28 仍可使用。
+
+下列路径相对于 `/openapi/memorylake/admin/v1` 或 `/openapi/platform/v1/teams/{team}`。
+
+| 旧 | 新 |
+|---|---|
+| `POST /api-keys/{api_key_id}/rotate` | `POST /api-keys/{api_key_id}:rotate` |
+| `POST /api-keys/{api_key_id}/revoke-previous-key` | `POST /api-keys/{api_key_id}:revokePreviousKey` |
+| `POST /api-keys/{api_key_id}/transfer` | `POST /api-keys/{api_key_id}:transfer` |
+| `GET /billing/subscription/plan-change-preview` | `GET /billing/subscription:previewPlanChange` |
+| `POST /webhooks/{webhook_id}/enable` | `POST /webhooks/{webhook_id}:enable` |
+| `POST /webhooks/{webhook_id}/disable` | `POST /webhooks/{webhook_id}:disable` |
+| `POST /webhooks/{webhook_id}/rotate-secret` | `POST /webhooks/{webhook_id}:rotateSecret` |
+| `POST /webhooks/{webhook_id}/test` | `POST /webhooks/{webhook_id}:test` |
+| `POST /webhooks/{webhook_id}/deliveries/{delivery_id}/resend` | `POST /webhooks/{webhook_id}/deliveries/{delivery_id}:resend` |
+
+转让所有权在两个前缀下写法不同：
+
+| 旧 | 新 |
+|---|---|
+| `POST /openapi/memorylake/admin/v1/team/transfer-ownership` | `POST /openapi/memorylake/admin/v1/team:transferOwnership` |
+| `POST /openapi/platform/v1/teams/{team}/transfer-ownership` | `POST /openapi/platform/v1/teams/{team}:transferOwnership` |
+
+下列接口只在 `/openapi/platform/v1/teams/{team}` 下提供：
+
+| 旧 | 新 |
+|---|---|
+| `GET /members/batch-get` | `GET /members:batchGet` |
+| `POST /members/{principal_id}/access-scope/change-preview` | `POST /members/{principal_id}/access-scope:previewChange` |
+| `POST /members/{principal_id}/access-scope/denial-preview` | `POST /members/{principal_id}/access-scope:previewDenials` |
+| `POST /deferred-operations/{id}/cancel` | `POST /deferred-operations/{id}:cancel` |
+| `GET /access/resources/{type}/{id}/explain` | `GET /access/resources/{type}/{id}:explain` |
+| `POST /access/resources/{type}/{id}/grants/batch` | `POST /access/resources/{type}/{id}/grants:batchCreate` |
+| `GET /access/resources/{type}/{id}/grants/{subject_kind}/{subject_id}/delete-preview` | `GET /access/resources/{type}/{id}/grants/{subject_kind}/{subject_id}:previewDelete` |
+| `GET /access/resources/{type}/{id}/denial-preview` | `GET /access/resources/{type}/{id}/denials:previewCreate` |
+| `GET /access/resources/{type}/{id}/denials/{principal_id}/delete-preview` | `GET /access/resources/{type}/{id}/denials/{principal_id}:previewDelete` |
+| `GET /access/resources/{type}/{id}/general-access/preview` | `GET /access/resources/{type}/{id}/general-access:preview` |
+
+## 查询参数
+
+旧名称最晚到 2027-02-28 仍可使用。使用旧名称时，响应会带 `X-Deprecated-Params` 头，指明是哪个参数。同时传新旧两个名称且值不同时，返回 `400 INVALID_ARGUMENT`，`data.reason` 为 `conflicting_parameters`。
+
+| 接口 | 旧 | 新 |
+|---|---|---|
+| [列出成员](/zh/features/memorylake/api-reference/members/list-members) | `name_fuzzy` | `q` |
+| [列出 API Key](/zh/features/memorylake/api-reference/api-keys/list-api-keys) | `name_fuzzy` | `q` |
+| [列出 API Key 可转移对象](/zh/features/memorylake/api-reference/api-keys/list-api-key-transfer-candidates) | `keyword` | `q` |
+| [移除成员](/zh/features/memorylake/api-reference/members/remove-member) | `to` | `to_principal_id` |
+
+`/openapi/memorylake/api` 下各接口的 `name_fuzzy` 不受影响。
+
+## 角色
+
+角色现在是[主组](/zh/features/memorylake/api-reference/access-control/overview#权限如何确定)，即 `primary` 为 `true` 的用户组。角色接口已删除。成员和邀请的 `role` 字段保留，取值不变：主组的 `group_id` 就是原来角色的 `key`。
+
+| 旧（已删除） | 新 |
+|---|---|
+| `GET /roles` | 用 `primary=true` 调用[列出用户组](/zh/features/memorylake/api-reference/access-control/list-access-groups) |
+| `GET /roles/{role_key}` | [获取用户组](/zh/features/memorylake/api-reference/access-control/get-access-group)，权限在 `role_permissions` 中 |
+| `POST /roles` | [创建用户组](/zh/features/memorylake/api-reference/access-control/create-access-group)，传 `primary: true` |
+| `PATCH /roles/{role_key}` | [更新用户组](/zh/features/memorylake/api-reference/access-control/update-access-group) |
+| `DELETE /roles/{role_key}` | [删除用户组](/zh/features/memorylake/api-reference/access-control/delete-access-group)；传 `reassign_to` 可同时把成员调入另一个主组 |
+| `GET /roles/{role_key}/access-scope` | [获取用户组访问范围](/zh/features/memorylake/api-reference/access-control/get-access-group-access-scope) |
+| `PUT /roles/{role_key}/access-scope` | [设置用户组访问范围](/zh/features/memorylake/api-reference/access-control/set-access-group-access-scope) |
+
+| 原角色字段 | 现用户组字段 |
+|---|---|
+| `key` | `group_id` |
+| `label` | `name` |
+| `built_in` | `kind`：`preset` 或 `custom` |
+| `managed_by_app` | `managed_by_app_id` |
+
+[权限规则](/zh/features/memorylake/api-reference/access-control/create-permission-rules)中，`subject_type` 的 `role` 改为 `group`，请求、筛选和响应都是如此。
+
+不带 `primary` 调用[列出用户组](/zh/features/memorylake/api-reference/access-control/list-access-groups)时，仍只返回其他用户组，与以前一致。
+
+## 审计日志
+
+`GET /openapi/memorylake/admin/v1/audit-logs` 已删除。请改用[列出审计事件](/zh/features/memorylake/api-reference/audit/list-audit-events)，它只在 `/openapi/platform/v1` 下提供：
+
+```bash
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/teams/<team>/audit-events?category=management' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+
+所需权限、默认 7 天的时间窗口、最长 92 天的限制和频率限制都不变。按多个值筛选时，用逗号分隔（`action=member:change_role,member:remove`），不再重复传参数。
+
+| 原事件字段 | 现事件字段 |
+|---|---|
+| `created_at` | `occurred_at` |
+| `target` | `targets`，为列表 |
+| `ip_address` | `context.ip` |
+| `request_id` | `context.request_id` |
+
+`actor.type` 的取值比以前多：除 `user`、`api_key` 和 `system` 外，还可能是 `app` 或 `platform`。
+
+## 创建团队
+
+[创建团队](/zh/features/memorylake/api-reference/team/create-team)有两处变化：
+
+- **不再签发 API Key。** 请求中的 `issue_api_key`、`api_key_name` 和响应中的 `api_key` 已删除。传 `issue_api_key: true` 会以 `400` 拒绝。请在控制台为新团队创建 Key。
+- **不再自动安装应用。** 请在 `install_app_ids` 中写明要安装的应用，[列出默认安装的应用](/zh/features/memorylake/api-reference/apps/list-default-apps)会返回推荐的应用。包含不能安装的应用时返回 `422`，`data.reason` 为 `install_app_not_installable`，且不会创建团队。
+
+## 状态值
+
+| 对象 | 旧 | 新 |
+|---|---|---|
+| API Key 的 `status`，包括响应、更新请求和列表筛选 | `enabled` | `active` |
+| 成员的 `status` | `inactive` | `suspended` |
+| 团队的 `type` | `org` | `team` |
+| Webhook 的 `status` | `enabled` | `active` |
+| Webhook 的 `status` | `auto_disabled` | `disabled`，且 `disabled_reason` 为 `consecutive_failures` |
+
+由人手动停用的 Webhook，`status` 为 `disabled`，`disabled_reason` 为 `manual`。
+
+## 字段
+
+| 位置 | 旧 | 新 |
+|---|---|---|
+| API Key 的请求和响应 | `allowed_ips` | `allowed_cidrs` |
+
+传 `allowed_ips` 会以 `400` 拒绝，`data.field` 会指明该字段。
+
+## 新增内容
+
+- [停用成员](/zh/features/memorylake/api-reference/members/suspend-member)和[恢复成员](/zh/features/memorylake/api-reference/members/restore-member)。
+- [重发邀请](/zh/features/memorylake/api-reference/invitations/resend-invitation)。
+- [把成员调入主组](/zh/features/memorylake/api-reference/access-control/move-access-group-members)，并可先预览。
+- 用 `scopes` 限制 API Key 能调用的内容，参见[创建 API Key](/zh/features/memorylake/api-reference/api-keys/create-api-key)。
+- 授予工作空间访问权限时，用 `scope` 选择是否覆盖其中的内容。不传时覆盖工作空间内的全部内容，与以前一致。参见[工作空间的授权范围](/zh/features/memorylake/api-reference/access-control/manage-resource-access#工作空间的授权范围)。
+- 大多数对象带有 `resource`，即其完整标识。[检查访问权限](/zh/features/memorylake/api-reference/access-control/check-access)时原样传入即可。

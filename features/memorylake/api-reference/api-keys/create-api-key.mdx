@@ -13,7 +13,7 @@ Creates an API key and returns its full value once. Pass member_principal_id to 
 **Permission required:** `service_account:create` (all keys)
 
 - When you set `member_principal_id`: `member:manage_virtual`
-- When the target virtual member is not ranked below you: it holds tenant_admin or an admin-level custom role (403 MEMBER_NOT_BELOW_CALLER / ROLE_REQUIRES_OWNER): team owner only
+- When the target virtual member is not ranked below you: it holds tenant_admin or an admin-level custom primary group (403 MEMBER_NOT_BELOW_CALLER / ROLE_REQUIRES_OWNER): team owner only
 </Note>
 
 ### Headers
@@ -28,7 +28,7 @@ Optional. Retrying with the same value replays the first result instead of creat
 Display name for the key
 </ParamField>
 
-<ParamField body="allowed_ips" type="array">
+<ParamField body="allowed_cidrs" type="array">
 Optional. Client IPs or CIDR ranges (e.g. 10.0.0.1, 192.168.0.0/16) this key may be used from. Omit or send [] for no restriction.
 </ParamField>
 
@@ -44,12 +44,32 @@ Expiry, Unix seconds. Omit or send 0 for a key that never expires.
 Optional. Model-routing group. Must be a public group or the owner's own group.
 </ParamField>
 
+<ParamField body="heartbeat" type="object">
+Optional. Experimental heartbeat setting; omit to leave it off.
+<Expandable title="API Key Heartbeat object">
+  <ParamField body="heartbeat.enabled" type="boolean" required>Turn the heartbeat on or off</ParamField>
+  <ParamField body="heartbeat.timeout_seconds" type="integer">Heartbeat timeout in seconds, 30–90; required when enabled is true.</ParamField>
+</Expandable>
+</ParamField>
+
 <ParamField body="member_principal_id" type="string">
 Optional. Issue the key for this VIRTUAL member (from POST /members); the key acts as that member. Human members cannot be targeted.
 </ParamField>
 
 <ParamField body="read_only" type="boolean">
 Optional. true = a read-only key: requests that create, change or delete anything are refused with 403 API_KEY_READ_ONLY. Default false (full access).
+</ParamField>
+
+<ParamField body="restricted_grants" type="array">
+Optional. Restricted capabilities the key may use on top of its scopes: billing_spend (operations that spend money or change how the team pays). Only a console session can grant them. Omit for none.
+</ParamField>
+
+<ParamField body="scopes" type="array">
+Optional. What the key may call: app_id "*" (the platform API and every app installed in the team) or "platform" (the platform API only), each with access read or write (write includes read). Omit for full access. Other app_id values are refused for now (422, data.reason scope_app_unsupported).
+<Expandable title="API Key Scope object">
+  <ParamField body="scopes[].access" type="string" required>read, or write (includes read)</ParamField>
+  <ParamField body="scopes[].app_id" type="string" required>"*" (the platform API and every app installed in the team) or "platform" (the platform API only)</ParamField>
+</Expandable>
 </ParamField>
 
 <RequestExample>
@@ -60,14 +80,27 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys' \
   -H 'Content-Type: application/json' \
   -d '{
     "name": "Example name",
-    "allowed_ips": [
+    "allowed_cidrs": [
       "example"
     ],
     "backup_group": "example",
     "expires_at": 1760000000,
     "group": "example",
+    "heartbeat": {
+      "enabled": true,
+      "timeout_seconds": 1
+    },
     "member_principal_id": "3c044ef28d3c60180490868efdce0ca8",
-    "read_only": false
+    "read_only": false,
+    "restricted_grants": [
+      "example"
+    ],
+    "scopes": [
+      {
+        "access": "read",
+        "app_id": "09c68194cc9fe23b8b4ad5f96e9cc0ff"
+      }
+    ]
   }'
 ```
 </RequestExample>
@@ -80,7 +113,9 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys' \
   <ResponseField name="key" type="string">The full API key, including the sk- prefix. Save it now — read endpoints never return it.</ResponseField>
   <ResponseField name="key_prefix" type="string">First 8 characters of the key body</ResponseField>
   <ResponseField name="name" type="string">Display name</ResponseField>
+  <ResponseField name="resource" type="string">Full identifier of this object in the permission service, &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;. Pass it unchanged as resource to the access check; do not build it yourself</ResponseField>
   <ResponseField name="key_suffix" type="string">Last 4 characters of the key</ResponseField>
+  <ResponseField name="prev_key_expires_at" type="integer">[Rotate API Key](/features/memorylake/api-reference/api-keys/rotate-api-key) only, when old_key_expires_in kept the previous key working for a while: when the previous key stops working, Unix seconds. Absent when the previous key stopped working at once.</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -94,7 +129,9 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys' \
     "key": "sk-f6e5d4c3...redacted...b2a1",
     "key_prefix": "f6e5d4c3",
     "name": "Example name",
-    "key_suffix": "b2a1"
+    "resource": "example",
+    "key_suffix": "b2a1",
+    "prev_key_expires_at": 1760000000
   }
 }
 ```

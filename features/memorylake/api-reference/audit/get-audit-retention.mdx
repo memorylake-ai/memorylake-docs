@@ -1,0 +1,64 @@
+---
+title: "Get Audit Retention"
+description: "How long this team's audit events are kept before they are deleted"
+---
+
+```
+GET /openapi/platform/v1/teams/{team}/audit-retention
+```
+
+How long this team's audit events are kept before they are deleted.
+
+<Note>
+**Permission required:** `log:read_all` (whole team) or `log:read_self` (your own only)
+</Note>
+
+### Path Parameters
+
+<ParamField path="team" type="string" required>
+ID of the team the API key belongs to
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/teams/187aa059784269e334b8ac31b00c0c89/audit-retention' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Audit Retention object">
+  <ResponseField name="kept_forever" type="boolean">True when neither kind is ever deleted</ResponseField>
+  <ResponseField name="source" type="string">Where the setting comes from. More values may be added. One of: `deployment`.</ResponseField>
+  <ResponseField name="audit_days" type="integer">Days management events are kept; absent when kept forever</ResponseField>
+  <ResponseField name="system_days" type="integer">Days system events are kept; absent when kept forever</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "kept_forever": false,
+    "source": "deployment",
+    "audit_days": 1,
+    "system_days": 1
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |

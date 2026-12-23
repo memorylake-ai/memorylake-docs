@@ -63,7 +63,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/records
 ### Response
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Usage Record object">
+<Expandable title="Usage Record List object">
   <ResponseField name="items" type="array">
   List of items in the current page
   <Expandable title="Usage Record object">
@@ -71,7 +71,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/records
     <ResponseField name="created_at" type="integer">When the consumption was recorded, Unix seconds</ResponseField>
     <ResponseField name="id" type="string">Record id</ResponseField>
     <ResponseField name="kind" type="string">model_call or platform_task</ResponseField>
-    <ResponseField name="model" type="string">Model name, or the platform operation (files_process, memory_input, retrieval_call, search_call)</ResponseField>
+    <ResponseField name="model" type="string">Model name, or the name of an app meter (for example files_process, memory_input, retrieval_call, search_call)</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">Prompt (input) tokens</ResponseField>
     <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
     <ResponseField name="member" type="object">

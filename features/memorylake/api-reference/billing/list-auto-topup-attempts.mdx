@@ -23,6 +23,10 @@ Items per page (1–100)
 Token from the previous page
 </ParamField>
 
+<ParamField query="page" type="integer">
+1-based page number, an alternative to continuation_token for callers that page by number (the response total gives the page count). Send one or the other, not both; with neither you get the first page. Like the token, it pages by offset: rows created or deleted while you page can make a row appear twice or not at all. (1–1000000)
+</ParamField>
+
 <RequestExample>
 ```bash cURL
 curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/auto-topup/attempts' \
@@ -33,7 +37,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/auto-
 ### Response
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Auto Topup Attempt object">
+<Expandable title="Auto Topup Attempt List object">
   <ResponseField name="items" type="array">
   List of items in the current page
   <Expandable title="Auto Topup Attempt object">

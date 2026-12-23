@@ -9,6 +9,8 @@ DELETE /openapi/memorylake/admin/v1/access-groups/{group_id}/members/{principal_
 
 Removes one member from an access group. A principal that is not in the group is a 404.
 
+Primary groups: not available (409).
+
 <Note>
 **Permission required:** `access_group:manage`
 
@@ -18,7 +20,7 @@ Removes one member from an access group. A principal that is not in the group is
 ### Path Parameters
 
 <ParamField path="group_id" type="string" required>
-Identifier
+Identifier. For a primary group it is the value the role field of members, invitations and virtual members takes (tenant_owner, tenant_admin, tenant_member or a custom key)
 </ParamField>
 
 <ParamField path="principal_id" type="string" required>

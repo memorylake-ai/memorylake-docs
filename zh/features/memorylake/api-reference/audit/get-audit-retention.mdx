@@ -1,0 +1,64 @@
+---
+title: "获取审计保留时长"
+description: "返回团队的审计事件在删除前保留多久"
+---
+
+```
+GET /openapi/platform/v1/teams/{team}/audit-retention
+```
+
+返回团队的审计事件在删除前保留多久。
+
+<Note>
+**所需权限：** `log:read_all`（全团队）或 `log:read_self`（仅本人）
+</Note>
+
+### 路径参数
+
+<ParamField path="team" type="string" required>
+API Key 所属团队的 ID
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/teams/187aa059784269e334b8ac31b00c0c89/audit-retention' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Audit Retention 对象">
+  <ResponseField name="kept_forever" type="boolean">两类事件都永不删除时为 true</ResponseField>
+  <ResponseField name="source" type="string">该设置的来源。以后可能增加更多取值。可选值：`deployment`。</ResponseField>
+  <ResponseField name="audit_days" type="integer">管理类事件的保留天数；永久保留时不返回</ResponseField>
+  <ResponseField name="system_days" type="integer">系统类事件的保留天数；永久保留时不返回</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "kept_forever": false,
+    "source": "deployment",
+    "audit_days": 1,
+    "system_days": 1
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

@@ -15,7 +15,7 @@ description: "把散落的文档与决策沉淀为可治理的组织记忆"
 
 <Steps>
 <Step title="创建团队并邀请成员">
-在控制台中创建团队，通过邮箱或邀请链接邀请同事（邀请人与被邀请人都需要已验证的邮箱地址）。分配[角色](/zh/features/team-collaboration/roles-permissions)：**Owner**、**Admin**、**Member**——也可以定义自定义角色以实现更精细的控制。
+在控制台中创建团队，通过邮箱或邀请链接邀请同事（邀请人与被邀请人都需要已验证的邮箱地址）。为每人选好[主组](/zh/features/team-collaboration/roles-permissions)：**Admin** 或 **Member**——也可以创建自定义主组以实现更精细的控制。
 </Step>
 
 <Step title="按团队的实际工作方式组织工作空间">
@@ -27,7 +27,7 @@ description: "把散落的文档与决策沉淀为可治理的组织记忆"
 </Step>
 
 <Step title="用角色与资源作用域治理访问">
-除三种基础角色之外，MemoryLake 还支持**按资源授权**：只授予某位外部承包商访问工作空间 A 中"供应商审计"项目的权限，其他一概不给。[权限参考](/zh/features/team-collaboration/permission-reference)列出了每一项细粒度能力——从 `project:doc_read` 到 `project:mem_conflict_resolve`。
+除三个预设主组之外，MemoryLake 还支持**按资源授权**：只授予某位外部承包商访问工作空间 A 中"供应商审计"项目的权限，其他一概不给。[权限参考](/zh/features/team-collaboration/permission-reference)列出了每一项细粒度能力——从 `project:doc_read` 到 `project:mem_conflict_resolve`。
 </Step>
 
 <Step title="让组织记忆自然沉淀">
@@ -53,7 +53,7 @@ description: "把散落的文档与决策沉淀为可治理的组织记忆"
 
 | 需求 | 机制 |
 |---|---|
-| "只有负责人能删除记忆" | 为其他人使用不含 `project:mem_delete` 的角色或自定义角色 |
+| "只有负责人能删除记忆" | 为其他人使用不含 `project:mem_delete` 的主组 |
 | "承包商只能看到一个项目" | 在该项目上设置按资源授权的作用域 |
 | "财务数据只留在财务范围内" | 独立工作空间；由成员关系控制访问 |
 | "追踪谁花了多少" | 按成员配额 + 团队用量统计 |

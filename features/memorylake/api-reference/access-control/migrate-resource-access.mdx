@@ -1,0 +1,113 @@
+---
+title: "Migrating from the Earlier Resource Access Operations"
+description: "Which operation replaces each earlier resource access operation, what behaves differently, and when the earlier ones go away"
+---
+
+The earlier resource access operations are deprecated. They are replaced by the operations in [Manage Access to a Resource](/features/memorylake/api-reference/access-control/manage-resource-access) and [Manage Access Scopes](/features/memorylake/api-reference/access-control/manage-access-scope).
+
+The earlier operations are:
+
+- the five generic ones: `getResourceAccess`, `listResourcePermissionLevelOptions`, `setResourcePermissionLevel`, `addResourceScopeGrant` and `removeResourceScopeGrant`, under `/openapi/memorylake/admin/v1/access/resources/{type}/{id}` and `/openapi/platform/v1/teams/{team}/access/resources/{type}/{id}`;
+- the same five per resource type, such as `getProjectAccess` or `addWorkspaceScopeGrant`, under `/openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}`. There are eleven types, so fifty-five operations.
+
+## Timeline
+
+| Stage | What you see |
+|---|---|
+| Now | The earlier operations work exactly as before: same requests, answers and error codes. Their responses carry two headers: `Deprecation: @<Unix seconds>` (RFC 9745), the moment the deprecation took effect, and `Link: <…>; rel="successor-version"`, pointing at the replacement. The date in each response's header is the one that applies to that call. |
+| Sunset announced | The removal date is announced ahead of time and sent in a `Sunset` header (RFC 8594). It is at least 180 days after the `Deprecation` date. Until then there is no `Sunset` header and no date has been set. |
+| After the sunset | The earlier operations will answer `410` with the new path in the error, and later `404`. |
+
+Rely on the response headers for the dates, not on this page. To find the calls you still make, log responses that carry a `Deprecation` header.
+
+On a private deployment, your administrator decides whether and when the earlier operations are removed.
+
+## Before you switch
+
+- **New base path.** The new operations exist only under `/openapi/platform/v1/teams/{team}`, where `{team}` is your team's `id` ([Get Team](/features/memorylake/api-reference/team/get-team)) and must be the team of your API key. Use this path for the member and access group scope operations too.
+- **Resource types by full name.** In the new path the type is a full name such as `memorylake:project`, not a path segment (table below).
+- **Subjects.** The earlier `subject_type` `members` / `access-groups` becomes `subject_kind` `person` / `group`. The ids stay the same: a member's `principal_id`, or an access group's id.
+- **Paging.** Lists are paged with `page_size` and `continuation_token`.
+- **Status codes.** Creating answers `201`; the earlier operations answered `200`.
+
+## Resource types
+
+| Earlier path segment | New `{type}` | New `{id}` |
+|---|---|---|
+| `workspaces/{workspace_id}` | `memorylake:workspace` | the workspace id |
+| `projects/{project_id}` | `memorylake:project` | the project id |
+| `actors/{actor_id}` | `memorylake:actor` | the actor id |
+| `agents/{agent_id}` | `memorylake:agent` | the agent id |
+| `skills/{skill_id}` | `memorylake:skill` | the skill id |
+| `boundaries/{boundary_id}` | `memorylake:boundary` | the boundary id |
+| `workspaces/{workspace_id}/actors/{actor_id}` | `memorylake:workspace_actor` | `<workspace_id>%2F<actor_id>` |
+| `workspaces/{workspace_id}/agents/{agent_id}` | `memorylake:workspace_agent` | `<workspace_id>%2F<agent_id>` |
+| `db-connections/{connection_id}` | `memorylake:dbconn` | the connection id |
+| `db-datasources/{datasource_id}` | `memorylake:db_datasource` | the datasource id |
+| `analysis-models/{model_id}` | `memorylake:analysis_model` | the model id |
+
+## Operation by operation
+
+The per-type operations behave like the generic one with the same verb: `get{Type}Access` like `getResourceAccess`, `list{Type}PermissionLevelOptions` like `listResourcePermissionLevelOptions`, and so on. Their `Link` header points at the generic operation, which is deprecated too: move straight to the new one.
+
+| Earlier | New | What changes |
+|---|---|---|
+| `getResourceAccess` (`get{Type}Access`) | `listResourceAccessGrants`, with `getResourceAccessSummary` | The list is paged, and also carries primary group rows, inherited rows and the general access. Each row says where its level comes from (`level_source`), the levels you may set it to (`settable_levels`) and whether you can remove it (`removable`). The summary gives the general access, counts and your own standing. To see who cannot access and why, use `listResourceAccessMembers` |
+| `listResourcePermissionLevelOptions` (`list{Type}PermissionLevelOptions`) | `settable_levels` and `level_blocked` on each row of `listResourceAccessGrants`; `listResourceAccessGrantCandidates` for people who hold no level yet | No separate call per subject |
+| `setResourcePermissionLevel` (`set{Type}PermissionLevel`) | `createResourceAccessGrant` when the subject has no level here; `updateResourceAccessGrant` to change it; `deleteResourceAccessGrant` instead of the earlier `none` | The earlier call set a final level in one step. The new ones split the three cases: a grant only raises (`409 TARGET_TIER_NOT_LOWER` for the same or a lower level), and a change is a `PATCH`. They also accept access groups, which the earlier call refused |
+| `addResourceScopeGrant` (`add{Type}ScopeGrant`) | `setMemberAccessScope` or `setAccessGroupAccessScope`: add the resource to the subject's scope (steps below) | **Not the same as a grant.** The earlier call put the resource in the subject's access scope and gave no level. Access scopes are now edited on the member or access group. To give someone a level on the resource, use `createResourceAccessGrant` instead: that is a different change, not a renamed one |
+| `removeResourceScopeGrant` (`remove{Type}ScopeGrant`) | `setMemberAccessScope` or `setAccessGroupAccessScope`: take the resource out of the subject's scope (steps below) | `deleteResourceAccessGrant` removes a level granted on the resource, not a scope entry. A subject can have both; `level_source` on `listResourceAccessGrants` tells you which one you are looking at |
+
+### Scope entries and levels side by side
+
+What you added with `addResourceScopeGrant` are scope entries, not levels. They stay in effect after you migrate. To remove one, edit the member's or access group's access scope. `deleteResourceAccessGrant` leaves it alone, with one exception: for an access group that holds no level of its own on the resource, it takes the resource out of the group's scope, as the console's remove button does.
+
+### Adding or removing one resource in a scope
+
+The earlier calls changed one resource. The access scope writes replace the whole list of each type you send, so sending only the one resource would drop the others, or limit a member who had no limit. Do it in four steps:
+
+<Steps>
+<Step title="Read">
+Get the member's or access group's access scope and keep the `ETag`.
+</Step>
+<Step title="Check the mode">
+Find the entry for the resource's type. A member with `mode` `all` already reaches every resource of that type: there is nothing to add (the earlier call answered `409` here).
+</Step>
+<Step title="Change the list">
+Add the resource to that entry's `instances`, or take it out, and keep every other instance as it was.
+</Step>
+<Step title="Write with If-Match">
+Send only that type's entry back with `If-Match`. On `412`, start again from the first step.
+</Step>
+</Steps>
+
+## Example: set a member's level
+
+Before:
+
+```bash
+curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access/projects/<project_id>/permission-levels/members/<principal_id>' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{"level": "write", "reason": "Joins the project team"}'
+```
+
+After, when the member has no level on the project yet:
+
+```bash
+curl -X POST 'https://app.memorylake.ai/openapi/platform/v1/teams/<team>/access/resources/memorylake:project/<project_id>/grants' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 6c0d8a52-3f1e-4a7b-9b2d-0e5f4c3b2a19' \
+  -d '{"subject_kind": "person", "subject_id": "<principal_id>", "level": "write", "reason": "Joins the project team"}'
+```
+
+When the member already has a level, `PATCH …/grants/person/<principal_id>` with `{"level": "write"}`. When you used `"level": "none"`, `DELETE …/grants/person/<principal_id>`.
+
+## Checklist
+
+- [ ] Every call to an earlier operation is replaced; your logs show no responses with a `Deprecation` header.
+- [ ] Calls use `/openapi/platform/v1/teams/{team}` and full type names, with `%2F` in the ids of actors and agents bound to a workspace.
+- [ ] Code that added or removed scope entries now edits the member's or access group's access scope, and code that set levels uses the grant operations.
+- [ ] Grants send an `Idempotency-Key`; `409`, `412` and `404` answers are handled as described in [Manage Access to a Resource](/features/memorylake/api-reference/access-control/manage-resource-access#concurrency-retries-and-idempotency).
+- [ ] Your API key meets the requirements for sensitive changes, if your deployment sets them.

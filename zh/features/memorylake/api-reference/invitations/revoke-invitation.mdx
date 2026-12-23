@@ -4,7 +4,7 @@ description: "撤销一个待处理的邀请；其邮件链接随即失效"
 ---
 
 ```
-DELETE /openapi/memorylake/admin/v1/invitations/{id}
+DELETE /openapi/memorylake/admin/v1/invitations/{invitation_id}
 ```
 
 撤销一个待处理的邀请；其邮件链接随即失效。已接受的邀请无法撤销——请改为移除该成员。
@@ -15,7 +15,7 @@ DELETE /openapi/memorylake/admin/v1/invitations/{id}
 
 ### 路径参数
 
-<ParamField path="id" type="string" required>
+<ParamField path="invitation_id" type="string" required>
 邀请的标识符
 </ParamField>
 
@@ -27,7 +27,7 @@ DELETE /openapi/memorylake/admin/v1/invitations/{id}
 
 <RequestExample>
 ```bash cURL
-curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/invitations/9d971b8b5813eb1ecceec31354c101b4' \
+curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/invitations/e74e3bf1515a9bfd35243f1ec9d3a108' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
 ```

@@ -1,0 +1,63 @@
+---
+title: "List Default Apps"
+description: "Lists the apps the platform suggests for new teams, with their display names"
+---
+
+```
+GET /openapi/platform/v1/me/default-apps
+```
+
+Lists the apps the platform suggests for new teams, with their display names. They are not installed automatically: pass the `app_id`s you want in `install_app_ids` when creating a team. Disabled apps are left out. The list is the same for every caller.
+
+<Note>
+**Permission required:** none — any member's key can call this
+</Note>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/me/default-apps' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Default Apps object">
+  <ResponseField name="items" type="array">
+  In the platform's order; [] when the list is empty
+  <Expandable title="Default App object">
+    <ResponseField name="app_id" type="string">The app's id. Pass it in `install_app_ids` when creating a team.</ResponseField>
+    <ResponseField name="name" type="string">The app's display name in the request's language (Accept-Language), for showing the list</ResponseField>
+  </Expandable>
+  </ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "app_id": "c7ebed4e3eeb376120cc194c43f9f95e",
+        "name": "Example name"
+      }
+    ]
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |

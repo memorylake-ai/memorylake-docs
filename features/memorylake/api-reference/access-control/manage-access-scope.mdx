@@ -1,0 +1,160 @@
+---
+title: "Manage Access Scopes"
+description: "Read and edit what a member or access group can reach, with denials, previews and pickers"
+---
+
+An access scope lists the resources of a type that a member or an access group can reach, for example only two of the team's workspaces. It can also deny single resources. For a member, or for a [primary group](/features/memorylake/api-reference/access-control/overview#how-access-is-decided), the scope limits: it narrows what they could reach. For any other access group it only adds access. These operations read and edit a subject's whole scope at once: the same things the **Access scope** editor in the console does.
+
+To manage everyone's access to one resource instead, see [Manage Access to a Resource](/features/memorylake/api-reference/access-control/manage-resource-access). Both pages change the same access: a denial made on one shows up on the other.
+
+## Operations
+
+| Subject | Read | Write |
+|---|---|---|
+| Member | [Get Member Access Scope](/features/memorylake/api-reference/members/get-member-access-scope) | [Set Member Access Scope](/features/memorylake/api-reference/members/set-member-access-scope) |
+| Access group, primary or other | [Get Access Group Access Scope](/features/memorylake/api-reference/access-control/get-access-group-access-scope) | [Set Access Group Access Scope](/features/memorylake/api-reference/access-control/set-access-group-access-scope) |
+
+These four work under `/openapi/platform/v1/teams/{team}`, where `{team}` is your team's `id` and must be the team of your API key. Use that path: they also still answer under `/openapi/memorylake/admin/v1`, but there every response carries a `Deprecation` header, and an `If-Match` mismatch answers `412` with `STATE_NOT_READY` instead of `PRECONDITION_FAILED`. Seven read-only operations help you edit a scope safely. They exist only under `/openapi/platform/v1/teams/{team}`:
+
+| Operation | Method and path | What it does |
+|---|---|---|
+| `previewMemberAccessScopeChange` | `POST /members/{principal_id}/access-scope:previewChange` | What saving a draft would take away from the member |
+| `previewAccessGroupAccessScopeChange` | `POST /access-groups/{group_id}/access-scope:previewChange` | Primary groups only: the same for every member of the group |
+| `previewMemberAccessScopeDenials` | `POST /members/{principal_id}/access-scope:previewDenials` | The access the member would lose if the given resources were denied |
+| `previewAccessGroupAccessScopeDenials` | `POST /access-groups/{group_id}/access-scope:previewDenials` | Primary groups only: the levels the group gives that a denial would block |
+| `listMemberAccessScopeCandidates` | `GET /members/{principal_id}/access-scope/candidates` | The resources of a type you can pick for the member |
+| `listAccessGroupAccessScopeCandidates` | `GET /access-groups/{group_id}/access-scope/candidates` | The same for an access group |
+| `listAccessScopeCandidates` | `GET /access-scope/candidates` | The resources of a type you can pick before there is a member, for example for an invitation |
+
+The previews only read, but use `POST` because they carry a draft. Their earlier paths, `/access-scope/change-preview` and `/access-scope/denial-preview`, still work until 2027-02-28 at the latest; see [Migrating to the December 2026 API](/features/memorylake/api-reference/migrate-december-2026#action-paths).
+
+## Who may call what
+
+| Subject | You need |
+|---|---|
+| Member | Permission to manage members' access scopes (`member:set_scope`). Some members you may not change, such as the owner or someone outranking you: their `full` view says so (below) |
+| Primary group | Permission to manage the team's permissions (`policy:manage`). The owner group has no scope (`409`) |
+| Other access group | Permission to view access groups (`access_group:view`); writing also needs `access_group:manage` |
+
+The previews and candidates also need you to be able to browse the resource type asked about; otherwise they answer `403 SCOPE_TYPE_NOT_BROWSABLE`. Candidates only list resources you can see yourself. `listAccessScopeCandidates` is about no subject, so this is all it requires. Narrowing an admin's access follows [Protecting admins](/features/memorylake/api-reference/access-control/overview#protecting-admins).
+
+## Two views
+
+The reads, and the writes' answers, take `view`:
+
+- `view=basic` (the default) is the scope per resource type: `mode` `all` or `instances`, and the instances with their actions.
+- `view=full` adds what you need to build an editor:
+
+| Field | Meaning |
+|---|---|
+| `scopes[].editable`, `readonly_reason` | Whether you can edit this type, and if not why |
+| `scopes[].addable` | Whether you can add instances of this type |
+| `scopes[].instances[]` | Each instance with `name`, `current_level` and where it comes from (`level_source`, `source_*`). An instance reached through a level granted on it has `via_permission_level` and `permission_level`; it is shown, but writes skip it |
+| `scopes[].limited_by_role` | For a member: the instances their primary group already opens up, read-only here |
+| `scopes[].excluded[]` | The subject's denials, each with `lost_grants` (the access it blocks), `denied_at`, `denied_by`, and `sources` |
+| `version` | The same value as the `ETag` header, without quotes |
+| `subject` | Who the scope belongs to, with `writes_blocked_reason` |
+
+`subject.writes_blocked_reason` is empty when you may write, and `cannot_act_on_member` when you may not change this member whatever you send (`impersonation` appears only for people signed in to the console). Use it to disable your write controls up front.
+
+## Edit a scope
+
+The write replaces the scope of each resource type you list. Types you leave out keep their current scope.
+
+```bash
+curl -X PUT 'https://app.memorylake.ai/openapi/platform/v1/teams/<team>/members/<principal_id>/access-scope?view=full' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -H 'If-Match: "<etag from the read>"' \
+  -d '{
+    "scopes": [
+      {
+        "resource_type": "memorylake:project",
+        "mode": "instances",
+        "instances": [ { "id": "<project_id>", "workspace_id": "<workspace_id>" } ],
+        "excluded": [ { "id": "<other_project_id>" } ]
+      }
+    ],
+    "reason": "Moves to the support team"
+  }'
+```
+
+| Field | Meaning |
+|---|---|
+| `resource_type`, `mode` | `all`: every instance of the type. `instances`: only the listed ones; the list may be empty |
+| `instances[]` | `id`, and `workspace_id` for a project. `actions` narrows what is allowed on the instance; leave it out to allow everything the primary group allows |
+| `excluded[]` | Optional. The subject's own denials on this type, replacing the current ones: leave it out to keep them, send `[]` to clear them. A denied resource cannot be reached whatever else gives access |
+| `reason` | Optional. Why; recorded in the audit log, at most 255 bytes. Leave it out or empty to record none |
+
+Rules:
+
+- An id may not be both in `instances` and in `excluded` (`409 SCOPE_EXCLUSION_CONFLICTS_GRANT`). The team owner cannot be denied (`409 EXCLUSION_NOT_ALLOWED_ON_OWNER`).
+- A denial whose `sources` lists a primary group (`role:<group_id>`) or another access group (`group:<id>`) comes from there: it is read-only here, and you change it on that group. `excluded` only replaces the subject's own (`personal`) denials.
+- An access group that is not primary either grants or denies: a group that grants takes only `instances` (`409 GROUP_DIRECTION_GRANT`), a group that denies only `excluded` (`409 GROUP_DIRECTION_EXCLUDE`).
+
+## Preview before you save
+
+- **Change preview**: send the draft you are about to save (the same `scopes` as the write). The answer lists, per affected member, the resources they could reach before and could not after (`affected[].loses`), with `total` and `resource_total`. The draft is checked by the same rules as the save so a draft the preview accepts is not refused by the save for the same reason.
+- **Denial preview**: send `{"resource_type": "…", "ids": [ … ]}` (at most 200 ids of one type). The answer gives, per resource, the levels that would no longer apply (`lost_grants`), whether someone granted it to the subject directly (`has_other_grants`), and `total_lost_grants`.
+
+When a preview would be too costly to compute it is refused with `422 PREVIEW_TOO_LARGE`, never answered in part. Nothing is written by either preview.
+
+## Pick resources
+
+The candidates operations list the resources of `resource_type` (required) you can pick, each with its workspace, creator and status, whether the subject is denied it (`denied`), whether the primary group already opens it (`role_allowed_by`) and, for a member, whether they can reach it now (`subject_can_access`). Narrow with `workspace_id` and `q`, and order with `sort` (`name` or `creator`); `searchable` and `sortable` say what the type supports, and a type that does not support one answers `422 SEARCH_NOT_SUPPORTED` or `422 WORKSPACE_FILTER_NOT_SUPPORTED`. Page with `page_size` and `continuation_token`.
+
+## Concurrency: ETag and If-Match
+
+Every read and write here returns an `ETag` header. It is a fingerprint of the subject's whole access scope: the listed instances, the limits and the denials. The value is the same in both views, and `view=full` repeats it in `data.version` without the quotes.
+
+To change a scope without overwriting someone else's change:
+
+<Steps>
+<Step title="Read">
+Get the scope and keep the `ETag` header.
+</Step>
+<Step title="Write with If-Match">
+Send the header value unchanged, with its quotes, in `If-Match`.
+</Step>
+<Step title="On 412, read again">
+`412 PRECONDITION_FAILED` means the scope changed since you read it, and nothing was written. `data.version` is the current fingerprint and, when known, `data.changed_by` and `data.changed_at` say who changed it and when. Read the scope again, apply your change to what you read, and write with the new `ETag`. Do not resend your old body with the new value: that would undo the other change.
+</Step>
+</Steps>
+
+Without `If-Match` the write overwrites. A weak `ETag` (`W/…`) never matches.
+
+### What changed
+
+The `ETag` used to be a digest of the response body. It is now the fingerprint described above, so:
+
+- An `If-Match` value read before this change is refused once with `412`: read again and retry.
+- A write is now also refused with `412` when someone denied the subject a resource from the resource's side in the meantime ([Manage Access to a Resource](/features/memorylake/api-reference/access-control/manage-resource-access)). Before, such a write went through.
+
+Other changes to these operations only add: `view`, `excluded`, the extra fields of a `412`, and `reason` became optional (an empty `reason` used to be refused with `422`).
+
+## Errors
+
+Beyond the ones every operation can return (see [Errors](/features/memorylake/api-reference/errors)):
+
+| Status | Codes |
+|---|---|
+| `403` | `PERMISSION_DENIED`, `SCOPE_TYPE_NOT_BROWSABLE`, `API_KEY_READ_ONLY`, `CREDENTIAL_CONSTRAINT_REQUIRED` |
+| `404` | The member or access group does not exist in your team |
+| `409` | `SCOPE_EXCLUSION_CONFLICTS_GRANT`, `EXCLUSION_NOT_ALLOWED_ON_OWNER`, `GROUP_DIRECTION_GRANT`, `GROUP_DIRECTION_EXCLUDE`, `STATE_NOT_READY` (the owner or the owner group, and other conflicts on a write) |
+| `412` | `PRECONDITION_FAILED` |
+| `400` | `INVALID_ARGUMENT`: the two writes answer an invalid request this way (the `message` says what is wrong) |
+| `422` | Previews, candidates and reads: `INVALID_PARAMETER`, `INVALID_REQUEST`, `UNSUPPORTED_RESOURCE_TYPE`, `UNSUPPORTED_PRINCIPAL_KIND`, `DUPLICATE_RESOURCE_IN_REQUEST`, `INSTANCE_IDS_REQUIRED`, `PROJECT_INSTANCE_MISSING_WORKSPACE`, `SCOPE_EXCLUSION_NOT_INSTANCE`, `SCOPE_ACTION_NOT_GRANTED_BY_ROLE`, `SEARCH_NOT_SUPPORTED`, `WORKSPACE_FILTER_NOT_SUPPORTED`, `PREVIEW_TOO_LARGE` |
+| `503` | `PREVIEW_UNAVAILABLE`, `CANDIDATES_UNAVAILABLE`: retry later |
+
+The two writes report most refusals with the general codes above. Their specific codes are `SCOPE_EXCLUSION_CONFLICTS_GRANT`, `EXCLUSION_NOT_ALLOWED_ON_OWNER`, `SCOPE_EXCLUSION_NOT_INSTANCE` and `GROUP_DIRECTION_GRANT`. To learn the exact reason before saving, run the change preview: it reports each problem with its own code.
+
+Retry `429` and `503` with backoff. When a write's answer was lost and the retry gets `412`, read the scope again before deciding whether to write.
+
+## Calling with an API key
+
+The two writes are sensitive operations. For an API key:
+
+- The key acts as the member who created it: `editable`, `addable`, the candidates and `writes_blocked_reason` are worked out for that member.
+- A read-only key cannot write (`403 API_KEY_READ_ONLY`); the reads, the candidates and the previews work.
+- Depending on how your deployment is set up, a key may need an allowlist of source IP addresses, an expiry date and these operations granted to it as sensitive; without them the write is refused with `403 CREDENTIAL_CONSTRAINT_REQUIRED`, and `data.details` names what is missing. The previews and candidates are not sensitive and need none of this.
+- Confirming your identity and the impersonation rules apply only to people signed in to the console, never to API keys.

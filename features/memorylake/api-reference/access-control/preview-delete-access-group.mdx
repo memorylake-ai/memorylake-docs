@@ -1,0 +1,129 @@
+---
+title: "Preview Deleting a Primary Group"
+description: "What deleting a custom primary group involves: its members (one page, searchable), the groups based on it (while any remain it cannot be deleted), and the primary groups its members can be moved to"
+---
+
+```
+GET /openapi/memorylake/admin/v1/access-groups/{group_id}:previewDelete
+```
+
+What deleting a custom primary group involves: its members (one page, searchable), the groups based on it (while any remain it cannot be deleted), and the primary groups its members can be moved to. Other groups are deleted directly (400).
+
+<Note>
+**Permission required:** `policy:custom_role_manage`
+</Note>
+
+### Path Parameters
+
+<ParamField path="group_id" type="string" required>
+`group_id` of a custom primary group
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="q" type="string">
+Search the group's members by name (and email, for callers who see contact details)
+</ParamField>
+
+<ParamField query="member_page" type="integer">
+1-based page of the member list (default 1) (1–1000000)
+</ParamField>
+
+<ParamField query="member_page_size" type="integer">
+Members per page, 1–100 (default 20)
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups/7013fb5c15cfb29411f040967354b8a3:previewDelete' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Access Group Delete Preview object">
+  <ResponseField name="access_scope_removed" type="boolean">The group has an access scope of its own (selected instances or denials), deleted with it</ResponseField>
+  <ResponseField name="dependent_group_ids" type="array">Primary groups based on this one; while any remain it cannot be deleted</ResponseField>
+  <ResponseField name="group_id" type="string">The group</ResponseField>
+  <ResponseField name="member_count" type="integer">How many members are in it; they have to be moved to another primary group when it is deleted</ResponseField>
+  <ResponseField name="members" type="array">
+  One page of its members, matching q
+  <Expandable title="Access Group Delete Member object">
+    <ResponseField name="display_name" type="string">Display name</ResponseField>
+    <ResponseField name="principal_id" type="string">The member</ResponseField>
+    <ResponseField name="suspended" type="boolean">Suspended; the move applies when they are restored</ResponseField>
+    <ResponseField name="virtual" type="boolean">A virtual member (cannot be moved to an admin-level group)</ResponseField>
+    <ResponseField name="email" type="string">Email, for callers who see contact details</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="members_total" type="integer">Members matching q across all pages</ResponseField>
+  <ResponseField name="name" type="string">Display name</ResponseField>
+  <ResponseField name="reassignment_targets" type="array">
+  The primary groups its members can be moved to, with whether you may pick each
+  <Expandable title="Access Group Reassign Target object">
+    <ResponseField name="access_change" type="string">How the members' reach changes when moved to it: more, fewer, same or mixed</ResponseField>
+    <ResponseField name="assignable" type="boolean">Whether you may move members to it</ResponseField>
+    <ResponseField name="group_id" type="string">The primary group</ResponseField>
+    <ResponseField name="virtual_blocked" type="boolean">Virtual members cannot be moved to it (an admin-level group)</ResponseField>
+    <ResponseField name="blocked_reason" type="string">Why not: admin_owner_only (only the owner may move members to an admin-level group)</ResponseField>
+    <ResponseField name="label_key" type="string">Preset groups: a stable key for the display name</ResponseField>
+    <ResponseField name="name" type="string">Display name (custom groups)</ResponseField>
+  </Expandable>
+  </ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "access_scope_removed": false,
+    "dependent_group_ids": [
+      "0be9843936bcb2ad9ccdb2390325f48b"
+    ],
+    "group_id": "d7a8bf127d443c861c1a5af320bc9b09",
+    "member_count": 1,
+    "members": [
+      {
+        "display_name": "Alice",
+        "principal_id": "42ba9f43deda4f2c1126b28d819e4563",
+        "suspended": false,
+        "virtual": false,
+        "email": "alice@example.com"
+      }
+    ],
+    "members_total": 1,
+    "name": "Example name",
+    "reassignment_targets": [
+      {
+        "access_change": "example",
+        "assignable": false,
+        "group_id": "3f1d687e97abcc605651f031fb48cd95",
+        "virtual_blocked": false,
+        "blocked_reason": "example",
+        "label_key": "example",
+        "name": "Example name"
+      }
+    ]
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | A parameter or the body is invalid |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `404` | The resource does not exist |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |

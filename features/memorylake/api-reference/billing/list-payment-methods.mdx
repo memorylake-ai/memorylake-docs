@@ -23,10 +23,11 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/payme
 ### Response
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Payment Method object">
+<Expandable title="Payment Method List object">
   <ResponseField name="items" type="array">
   List of items in the current page
   <Expandable title="Payment Method object">
+    <ResponseField name="id" type="string">The payment method's id at the payment provider (one of this team's own saved methods)</ResponseField>
     <ResponseField name="is_default" type="boolean">Used for automatic top-ups and renewals</ResponseField>
     <ResponseField name="type" type="string">Payment method type, e.g. card</ResponseField>
     <ResponseField name="brand" type="string">Card brand, e.g. visa</ResponseField>
@@ -48,6 +49,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/payme
   "data": {
     "items": [
       {
+        "id": "adbd077d10738c2e85fc9fb968f2ce05",
         "is_default": true,
         "type": "example",
         "brand": "example",

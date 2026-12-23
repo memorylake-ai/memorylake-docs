@@ -1,0 +1,88 @@
+---
+title: "List Resource Permission Level Options"
+description: "Deprecated: listResourceAccessGrants carries settable_levels and level_blocked on every row; listResourceAccessGrantCandidates lists who can be granted a level"
+noindex: true
+---
+
+```
+GET /openapi/memorylake/admin/v1/access/resources/{type}/{id}/permission-levels/{subject_type}/{subject_id}/options
+```
+
+Deprecated: [`listResourceAccessGrants`](/features/memorylake/api-reference/access-control/manage-resource-access) carries settable_levels and level_blocked on every row; [`listResourceAccessGrantCandidates`](/features/memorylake/api-reference/access-control/manage-resource-access) lists who can be granted a level.
+
+Returns the member's current level on this instance and the levels the caller may set them to, with the reason when the current level cannot be lowered. \{type\} is a resource type's full name &lt;product&gt;:&lt;type&gt;; the types this accepts are those [Get Permission Catalog](/features/memorylake/api-reference/access-control/get-permission-catalog) lists with an access object. A type that is not registered, disabled, platform operator-side, has no access description, or belongs to an app this team cannot use answers 404, the same as an endpoint that does not exist. A type whose access.served is false answers 501 NOT_IMPLEMENTED for now. An id of the wrong shape for the type (access.id_shape) is refused with 422. The caller must also be able to view the instance themselves (the type's access.view_action).
+
+<Note>
+**Permission required:** `` on `id`
+
+- Also required: `` on `id`
+</Note>
+
+### Path Parameters
+
+<ParamField path="type" type="string" required>
+Resource type, the permission service's full name &lt;product&gt;:&lt;type&gt; (for example memorylake:project). Addressable types are those the permission catalog lists with an access object.
+</ParamField>
+
+<ParamField path="id" type="string" required>
+Instance id, as returned by the app's data API. For types whose access.id_shape is composite the id is &lt;parent_id&gt;/&lt;id&gt;; write the slash as %2F.
+</ParamField>
+
+<ParamField path="subject_type" type="string" required>
+members (access groups cannot hold permission levels). One of: `members`, `access-groups`.
+</ParamField>
+
+<ParamField path="subject_id" type="string" required>
+principal_id of the member
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access/resources/69fe54519fa3f0970282fb2b41b71a9e/9d971b8b5813eb1ecceec31354c101b4/permission-levels/members/89914667f74821b220f374d323f0f4b0/options' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Permission Level Options object">
+  <ResponseField name="can_set_none" type="boolean">Whether the caller may remove the member's level (level none)</ResponseField>
+  <ResponseField name="settable_levels" type="array">Levels the caller may set this member to (excluding the current one)</ResponseField>
+  <ResponseField name="blocked_reason" type="string">Why the current level cannot be lowered or removed: outranked = the member's level is not below the caller's; last_manager = the member is the last one who can manage the resource; no_permission = the caller cannot share this resource</ResponseField>
+  <ResponseField name="current_level" type="string">The member's level set on this instance; omitted when none is set. One of: `read`, `write`, `manage`.</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "can_set_none": true,
+    "settable_levels": [
+      "example"
+    ],
+    "blocked_reason": "outranked",
+    "current_level": "read"
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | A parameter or the body is invalid |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `404` | The resource does not exist |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |
+| `501` |  |
+| `503` | Temporarily unavailable. Retry later |

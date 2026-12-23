@@ -11,6 +11,8 @@ Replaces the group's own permission list; [] removes every one of them. The base
 
 The response carries an `ETag` header (the same value a GET of this resource returns). Send it back in `If-Match` to make the write conditional: when the resource has changed in the meantime the write is refused with 412 and nothing is changed. The check narrows, but does not fully close, the window for a concurrent overwrite — two writers that pass it at the same instant can both write.
 
+Primary groups: not available (400): use permission rules with subject_type group.
+
 <Note>
 **Permission required:** `access_group:manage`
 
@@ -21,7 +23,7 @@ The response carries an `ETag` header (the same value a GET of this resource ret
 ### Path Parameters
 
 <ParamField path="group_id" type="string" required>
-Identifier
+Identifier. For a primary group it is the value the role field of members, invitations and virtual members takes (tenant_owner, tenant_admin, tenant_member or a custom key)
 </ParamField>
 
 ### Headers

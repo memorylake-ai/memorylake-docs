@@ -32,6 +32,8 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/auto-
   </Expandable>
   </ResponseField>
   <ResponseField name="enabled" type="boolean">Whether the balance is topped up automatically</ResponseField>
+  <ResponseField name="state" type="string">not_configured = off (or never set up); enabled = on, nothing being charged; running = a top-up is being charged now; disabled_recently_failed = off, and an attempt in the last 24 hours failed ([List Auto Top-Up Attempts](/features/memorylake/api-reference/billing/list-auto-topup-attempts) says why)</ResponseField>
+  <ResponseField name="threshold_quota" type="integer">threshold_tokens as stored, in internal quota units. For SDK conversion only; show tokens.</ResponseField>
   <ResponseField name="threshold_tokens" type="integer">Top up when the one-time balance falls to this many tokens</ResponseField>
   <ResponseField name="tokens" type="integer">Tokens each top-up adds</ResponseField>
   <ResponseField name="cooldown_until" type="integer">No automatic top-up before this time, Unix seconds</ResponseField>
@@ -50,6 +52,8 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/auto-
       "currency": "usd"
     },
     "enabled": true,
+    "state": "not_configured",
+    "threshold_quota": 1,
     "threshold_tokens": 1200000,
     "tokens": 1200000,
     "cooldown_until": 1,

@@ -1,13 +1,13 @@
 ---
 title: "创建权限规则"
-description: "为自定义角色或单个成员在某资源上允许一个或多个操作——每个操作一条规则"
+description: "为自定义主组（`subject_type` 为 `group`）或单个成员允许某个资源上的一项或多项操作，每项操作对应一条规则"
 ---
 
 ```
 POST /openapi/memorylake/admin/v1/permission-rules
 ```
 
-为自定义角色或单个成员在某资源上允许一个或多个操作——每个操作一条规则。仅可创建允许规则；拒绝规则（除所有者外，它会压过任何来源的允许规则）不可用——如需收回某项权限，请删除授予该权限的规则。内置角色不可更改，属于团队所有者的操作也不可授予。若某操作依赖主体尚未拥有的其他操作，除非设置了 `auto_grant_prerequisites`，否则请求将以 409 被拒绝。
+为自定义主组（`subject_type` 为 `group`）或单个成员允许某个资源上的一项或多项操作，每项操作对应一条规则。只能创建允许规则；不支持拒绝规则（拒绝会覆盖除所有者以外任何来源的允许）——要收回某项权限，请删除授予它的规则。预设组不可更改，属于团队所有者的操作不能授予。如果某项操作依赖主体尚未拥有的其他操作，除非设置了 `auto_grant_prerequisites`，否则请求会以 409 被拒绝。
 
 <Note>
 **所需权限：** `policy:manage`
@@ -34,11 +34,11 @@ POST /openapi/memorylake/admin/v1/permission-rules
 </ParamField>
 
 <ParamField body="subject_id" type="string" required>
-本团队的自定义角色键，或某成员的 `principal_id`。内置角色不可更改。
+本团队某个自定义主组的 `group_id`，或某位成员的 `principal_id`。预设组不可更改；其他用户组通过[设置用户组权限](/zh/features/memorylake/api-reference/access-control/set-access-group-permissions)设置权限，而不是规则（400）。
 </ParamField>
 
 <ParamField body="subject_type" type="string" required>
-`role` 或 `member`
+`group`（主组）或 `member`
 </ParamField>
 
 <ParamField body="auto_grant_prerequisites" type="boolean">
@@ -62,7 +62,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/permission-r
     "reason": "example",
     "resource": "example",
     "subject_id": "8488f48135da0a123c4c74cad0b8fbbc",
-    "subject_type": "role",
+    "subject_type": "group",
     "auto_grant_prerequisites": false,
     "effect": "allow"
   }'
@@ -78,12 +78,12 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/permission-r
   已创建的规则，每个不同的操作对应一条
   <Expandable title="Permission Rule 对象">
     <ResponseField name="action" type="string">操作</ResponseField>
-    <ResponseField name="editable" type="boolean">内置角色（`owner`、`admin`、`member`）的规则为 false，这些规则无法更改</ResponseField>
+    <ResponseField name="editable" type="boolean">预设组（所有者、管理员、成员）的规则为 false，不能更改</ResponseField>
     <ResponseField name="effect" type="string">`allow` 授予该操作；`deny` 撤除该操作，且优先于任何非所有者来源的允许规则。只能创建允许规则；旧数据中仍可能出现拒绝规则。</ResponseField>
     <ResponseField name="resource" type="string">资源类型（参见 `GET /permission-catalog`），或其某个实例，格式为 `<resource_type>:<instance_id>`</ResponseField>
     <ResponseField name="rule_id" type="string">不透明标识符；将其传给[删除权限规则](/zh/features/memorylake/api-reference/access-control/delete-permission-rule)。请勿解析。</ResponseField>
-    <ResponseField name="subject_id" type="string">角色键，或成员的 `principal_id`</ResponseField>
-    <ResponseField name="subject_type" type="string">规则的适用对象。可选值：`role`、`member`。</ResponseField>
+    <ResponseField name="subject_id" type="string">主组的 `group_id`，或成员的 `principal_id`</ResponseField>
+    <ResponseField name="subject_type" type="string">规则作用的对象：主组或单个成员。可选值：`group`、`member`。</ResponseField>
   </Expandable>
   </ResponseField>
 </Expandable>
@@ -104,7 +104,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/permission-r
         "resource": "example",
         "rule_id": "e15be74d9ecc690478b6de3c80b98886",
         "subject_id": "e44cc30b3cc8c0e0c437912296ab9d73",
-        "subject_type": "role"
+        "subject_type": "group"
       }
     ]
   }

@@ -1,13 +1,13 @@
 ---
 title: "List Permission Rules"
-description: "Lists the permission rules of your team — rules on roles (including the built-in ones) and rules set on individual members"
+description: "Lists the permission rules of your team — rules on primary groups (subject_type group, the preset ones included) and rules set on individual members"
 ---
 
 ```
 GET /openapi/memorylake/admin/v1/permission-rules
 ```
 
-Lists the permission rules of your team — rules on roles (including the built-in ones) and rules set on individual members. Filter by subject_type, and by subject_id within it. Access scopes, permission levels on resources and access-group permissions have their own endpoints and are not listed here.
+Lists the permission rules of your team — rules on primary groups (subject_type group, the preset ones included) and rules set on individual members. Filter by subject_type, and by subject_id within it. Access scopes, permission levels on resources and access-group permissions have their own endpoints and are not listed here.
 
 <Note>
 **Permission required:** `policy:manage`
@@ -16,7 +16,7 @@ Lists the permission rules of your team — rules on roles (including the built-
 ### Query Parameters
 
 <ParamField query="subject_type" type="string">
-Only rules of this subject type. One of: `role`, `member`.
+Only rules of this subject type. One of: `group`, `member`.
 </ParamField>
 
 <ParamField query="subject_id" type="string">
@@ -31,6 +31,10 @@ Page size, 1–100 (default 20)
 Token from the previous page
 </ParamField>
 
+<ParamField query="page" type="integer">
+1-based page number, an alternative to continuation_token for callers that page by number (the response total gives the page count). Send one or the other, not both; with neither you get the first page. Like the token, it pages by offset: rows created or deleted while you page can make a row appear twice or not at all. (1–1000000)
+</ParamField>
+
 <RequestExample>
 ```bash cURL
 curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/permission-rules' \
@@ -41,17 +45,17 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/permission-ru
 ### Response
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Permission Rule object">
+<Expandable title="Permission Rule List object">
   <ResponseField name="items" type="array">
   List of items in the current page
   <Expandable title="Permission Rule object">
     <ResponseField name="action" type="string">Action</ResponseField>
-    <ResponseField name="editable" type="boolean">false for the rules of the built-in roles (owner, admin, member), which cannot be changed</ResponseField>
+    <ResponseField name="editable" type="boolean">false for the rules of the preset groups (owner, admin, member), which cannot be changed</ResponseField>
     <ResponseField name="effect" type="string">allow grants the action; deny takes it away and wins over an allow from any non-owner source. Only allow rules can be created; deny rules may still appear on older data.</ResponseField>
     <ResponseField name="resource" type="string">Resource type (see GET /permission-catalog), or one instance of it as &lt;resource_type&gt;:&lt;instance_id&gt;</ResponseField>
     <ResponseField name="rule_id" type="string">Opaque identifier; pass it to [Delete Permission Rule](/features/memorylake/api-reference/access-control/delete-permission-rule). Do not parse it.</ResponseField>
-    <ResponseField name="subject_id" type="string">Role key, or the member's principal_id</ResponseField>
-    <ResponseField name="subject_type" type="string">What the rule applies to. One of: `role`, `member`.</ResponseField>
+    <ResponseField name="subject_id" type="string">The primary group's group_id, or the member's principal_id</ResponseField>
+    <ResponseField name="subject_type" type="string">What the rule applies to: a primary group, or a single member</ResponseField>
   </Expandable>
   </ResponseField>
   <ResponseField name="continuation_token" type="string">Token to fetch the next page; absent on the last page</ResponseField>
@@ -73,7 +77,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/permission-ru
         "resource": "example",
         "rule_id": "e15be74d9ecc690478b6de3c80b98886",
         "subject_id": "e44cc30b3cc8c0e0c437912296ab9d73",
-        "subject_type": "role"
+        "subject_type": "group"
       }
     ],
     "continuation_token": "eyJvZmZzZXQiOjIwfQ",

@@ -4,7 +4,7 @@ description: "Returns one invitation, in the same shape as the list"
 ---
 
 ```
-GET /openapi/memorylake/admin/v1/invitations/{id}
+GET /openapi/memorylake/admin/v1/invitations/{invitation_id}
 ```
 
 Returns one invitation, in the same shape as the list. A pending invitation past its deadline reads as expired. Invitations of other teams are reported as not found.
@@ -15,13 +15,13 @@ Returns one invitation, in the same shape as the list. A pending invitation past
 
 ### Path Parameters
 
-<ParamField path="id" type="string" required>
+<ParamField path="invitation_id" type="string" required>
 Identifier of the invitation
 </ParamField>
 
 <RequestExample>
 ```bash cURL
-curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/invitations/9d971b8b5813eb1ecceec31354c101b4' \
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/invitations/e74e3bf1515a9bfd35243f1ec9d3a108' \
   -H 'Authorization: Bearer sk_xxxxxx'
 ```
 </RequestExample>
@@ -34,7 +34,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/invitations/9
   <ResponseField name="email" type="string">Invitee email address (normalised to lowercase)</ResponseField>
   <ResponseField name="expires_at" type="integer">Expiry time of the current invitation email, Unix seconds</ResponseField>
   <ResponseField name="id" type="string">Stable identifier of this invitation</ResponseField>
-  <ResponseField name="role" type="string">Role the invitee will hold on acceptance: tenant_admin | tenant_member | &lt;custom role&gt;</ResponseField>
+  <ResponseField name="role" type="string">Role the invitee will hold on acceptance: tenant_admin | tenant_member | &lt;custom primary group&gt;</ResponseField>
   <ResponseField name="status" type="string">Invitation state. One of: `pending`, `accepted`, `rejected`, `expired`, `revoked`.</ResponseField>
   <ResponseField name="accepted_at" type="integer">Acceptance time, Unix seconds. Present only when accepted.</ResponseField>
   <ResponseField name="accepted_principal_id" type="string">principal_id of the member this invitation produced. Present only when accepted.</ResponseField>

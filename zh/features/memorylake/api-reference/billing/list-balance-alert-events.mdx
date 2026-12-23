@@ -23,6 +23,10 @@ GET /openapi/memorylake/admin/v1/billing/credit-balance/alert/events
 上一页返回的令牌
 </ParamField>
 
+<ParamField query="page" type="integer">
+从 1 开始的页码，供按页码翻页的调用方替代 `continuation_token` 使用（响应中的 `total` 给出总页数）。二者只能传其一，不能同时传；都不传时返回第一页。与令牌一样按偏移量分页：翻页期间新建或删除的行可能导致某行出现两次或不出现。（1–1000000）
+</ParamField>
+
 <RequestExample>
 ```bash cURL
 curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credit-balance/alert/events' \
@@ -33,10 +37,11 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
 ### 响应
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Balance Alert Event 对象">
+<Expandable title="Balance Alert Event List 对象">
   <ResponseField name="items" type="array">
   当前页的条目列表
   <Expandable title="Balance Alert Event 对象">
+    <ResponseField name="balance_quota" type="integer">同一余额，以内部额度单位计，没有 `balance_tokens` 的取整</ResponseField>
     <ResponseField name="balance_tokens" type="integer">触发时的余额，以 tokens 计（透支后为负数）</ResponseField>
     <ResponseField name="fired_at" type="integer">Unix 秒级时间戳</ResponseField>
     <ResponseField name="id" type="integer">事件 ID</ResponseField>
@@ -53,6 +58,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
     <Expandable title="Balance Alert Threshold 对象">
       <ResponseField name="type" type="string">`percent_used` 表示订阅周期（无订阅时为累计充入的全部额度）的已用比例达到 `value` 百分比时预警；`tokens_remaining` 表示余额降至 `value` tokens 时预警</ResponseField>
       <ResponseField name="value" type="integer">`percent_used` 取 1–99；`tokens_remaining` 取 1–1,000,000,000</ResponseField>
+      <ResponseField name="quota" type="integer">仅 `tokens_remaining`：同一档位，以内部额度单位计，没有 `value` 的取整（1 token = 固定数量的单位）。`percent_used` 时不返回</ResponseField>
     </Expandable>
     </ResponseField>
     <ResponseField name="recovered_at" type="integer">恢复时间，Unix 秒级时间戳</ResponseField>
@@ -71,6 +77,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
   "data": {
     "items": [
       {
+        "balance_quota": 1,
         "balance_tokens": 1200000,
         "fired_at": 1760000000,
         "id": 1,
@@ -83,7 +90,8 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
         "recovered": false,
         "threshold": {
           "type": "percent_used",
-          "value": 1
+          "value": 1,
+          "quota": 1
         },
         "recovered_at": 1760000000
       }

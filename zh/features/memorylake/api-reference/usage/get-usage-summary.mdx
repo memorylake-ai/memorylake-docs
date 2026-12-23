@@ -7,11 +7,21 @@ description: "返回今日、最近 7 天及本月至今的用量"
 GET /openapi/memorylake/admin/v1/usage/summary
 ```
 
-返回今日、最近 7 天及本月至今的用量。范围规则和数据与[获取用量](/zh/features/memorylake/api-reference/usage/get-usage)相同（包含平台计量操作）：持有 `usage:view_all` 时为整个团队，否则为调用方自己的用量。
+返回今日、最近 7 天及本月至今的用量。范围规则和数据与[获取用量](/zh/features/memorylake/api-reference/usage/get-usage)相同（包含应用计量项）：持有 `usage:view_all` 时为整个团队，否则为调用方自己的用量。
 
 <Note>
 **所需权限：** `usage:view_all`（全团队）或 `usage:view_self`（仅本人）
 </Note>
+
+### 查询参数
+
+<ParamField query="kind" type="string">
+同[获取用量](/zh/features/memorylake/api-reference/usage/get-usage)的 `kind`：`model_call` 只统计模型调用，`app_meter` 只统计应用计量项。省略则全部统计。
+</ParamField>
+
+<ParamField query="group_by" type="array">
+设为 `model` 时为每个窗口加上按模型的拆分（`by_model`）。
+</ParamField>
 
 <RequestExample>
 ```bash cURL
@@ -24,15 +34,37 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/summary
 
 <ResponseField name="data" type="object">
 <Expandable title="Usage Summary 对象">
+  <ResponseField name="export_limits" type="object">
+  本部署从控制台导出用量与日志记录的限制
+  <Expandable title="Usage Export Limits 对象">
+    <ResponseField name="max_active" type="integer">每人同时进行中的导出数上限</ResponseField>
+    <ResponseField name="max_rows" type="integer">单个导出文件最多包含的记录数</ResponseField>
+    <ResponseField name="ttl_days" type="integer">导出完成的文件可下载的天数</ResponseField>
+  </Expandable>
+  </ResponseField>
   <ResponseField name="last_7_days" type="object">
   最近 7 天，含今天
   <Expandable title="Usage Summary Window 对象">
     <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
     <ResponseField name="end_date" type="string">包含的最后一天，YYYY-MM-DD</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+    <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
     <ResponseField name="requests" type="integer">请求数</ResponseField>
     <ResponseField name="start_date" type="string">包含的第一天，YYYY-MM-DD</ResponseField>
     <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+    <ResponseField name="by_model" type="array">
+    仅在 `group_by=model` 时返回：该窗口按模型的拆分，按名称排序
+    <Expandable title="Usage By Model 对象">
+      <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
+      <ResponseField name="model" type="string">模型名称，或应用计量项的名称（例如 `files_process`、`memory_input`、`retrieval_call`、`search_call`）</ResponseField>
+      <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
+      <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+      <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
+      <ResponseField name="requests" type="integer">请求数</ResponseField>
+      <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+    </Expandable>
+    </ResponseField>
   </Expandable>
   </ResponseField>
   <ResponseField name="month_to_date" type="object">
@@ -40,10 +72,24 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/summary
   <Expandable title="Usage Summary Window 对象">
     <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
     <ResponseField name="end_date" type="string">包含的最后一天，YYYY-MM-DD</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+    <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
     <ResponseField name="requests" type="integer">请求数</ResponseField>
     <ResponseField name="start_date" type="string">包含的第一天，YYYY-MM-DD</ResponseField>
     <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+    <ResponseField name="by_model" type="array">
+    仅在 `group_by=model` 时返回：该窗口按模型的拆分，按名称排序
+    <Expandable title="Usage By Model 对象">
+      <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
+      <ResponseField name="model" type="string">模型名称，或应用计量项的名称（例如 `files_process`、`memory_input`、`retrieval_call`、`search_call`）</ResponseField>
+      <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
+      <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+      <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
+      <ResponseField name="requests" type="integer">请求数</ResponseField>
+      <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+    </Expandable>
+    </ResponseField>
   </Expandable>
   </ResponseField>
   <ResponseField name="scope" type="string">数据覆盖的消耗范围：`team`（调用方持有 `usage:view_all`）或 `self`（仅持有 `usage:view_self`——调用方本人的用量，包括其 API Key；2026-05-21 之前的 API Key 用量记录在 Key 本身名下，不计入 `self` 数据）</ResponseField>
@@ -53,10 +99,24 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/summary
   <Expandable title="Usage Summary Window 对象">
     <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
     <ResponseField name="end_date" type="string">包含的最后一天，YYYY-MM-DD</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+    <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
     <ResponseField name="requests" type="integer">请求数</ResponseField>
     <ResponseField name="start_date" type="string">包含的第一天，YYYY-MM-DD</ResponseField>
     <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+    <ResponseField name="by_model" type="array">
+    仅在 `group_by=model` 时返回：该窗口按模型的拆分，按名称排序
+    <Expandable title="Usage By Model 对象">
+      <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
+      <ResponseField name="model" type="string">模型名称，或应用计量项的名称（例如 `files_process`、`memory_input`、`retrieval_call`、`search_call`）</ResponseField>
+      <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
+      <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+      <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
+      <ResponseField name="requests" type="integer">请求数</ResponseField>
+      <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+    </Expandable>
+    </ResponseField>
   </Expandable>
   </ResponseField>
 </Expandable>
@@ -68,31 +128,75 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/summary
   "success": true,
   "message": "Operation completed successfully",
   "data": {
+    "export_limits": {
+      "max_active": 1,
+      "max_rows": 1,
+      "ttl_days": 1
+    },
     "last_7_days": {
       "completion_tokens": 1200000,
       "end_date": "example",
+      "model_call_requests": 1,
       "prompt_tokens": 1200000,
+      "quota": 1,
       "requests": 1,
       "start_date": "example",
-      "used_tokens": 1200000
+      "used_tokens": 1200000,
+      "by_model": [
+        {
+          "completion_tokens": 1200000,
+          "model": "example",
+          "model_call_requests": 1,
+          "prompt_tokens": 1200000,
+          "quota": 1,
+          "requests": 1,
+          "used_tokens": 1200000
+        }
+      ]
     },
     "month_to_date": {
       "completion_tokens": 1200000,
       "end_date": "example",
+      "model_call_requests": 1,
       "prompt_tokens": 1200000,
+      "quota": 1,
       "requests": 1,
       "start_date": "example",
-      "used_tokens": 1200000
+      "used_tokens": 1200000,
+      "by_model": [
+        {
+          "completion_tokens": 1200000,
+          "model": "example",
+          "model_call_requests": 1,
+          "prompt_tokens": 1200000,
+          "quota": 1,
+          "requests": 1,
+          "used_tokens": 1200000
+        }
+      ]
     },
     "scope": "team",
     "timezone": "example",
     "today": {
       "completion_tokens": 1200000,
       "end_date": "example",
+      "model_call_requests": 1,
       "prompt_tokens": 1200000,
+      "quota": 1,
       "requests": 1,
       "start_date": "example",
-      "used_tokens": 1200000
+      "used_tokens": 1200000,
+      "by_model": [
+        {
+          "completion_tokens": 1200000,
+          "model": "example",
+          "model_call_requests": 1,
+          "prompt_tokens": 1200000,
+          "quota": 1,
+          "requests": 1,
+          "used_tokens": 1200000
+        }
+      ]
     }
   }
 }
@@ -107,5 +211,6 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/summary
 | --- | --- |
 | `401` | API Key 缺失、无效、已停用或已过期 |
 | `403` | 该 Key 无权执行此操作 |
+| `422` | 请求体或参数未通过校验 |
 | `429` | 请求过多，请按 `Retry-After` 等待后重试 |
 | `500` | 服务端错误 |

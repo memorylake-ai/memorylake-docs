@@ -7,11 +7,21 @@ description: "Returns consumption for today, the trailing 7 days and the month t
 GET /openapi/memorylake/admin/v1/usage/summary
 ```
 
-Returns consumption for today, the trailing 7 days and the month to date. Same scope rule and same figures as [Get Usage](/features/memorylake/api-reference/usage/get-usage) (platform metering operations included): the team with usage:view_all, otherwise the caller's own usage.
+Returns consumption for today, the trailing 7 days and the month to date. Same scope rule and same figures as [Get Usage](/features/memorylake/api-reference/usage/get-usage) (app meters included): the team with usage:view_all, otherwise the caller's own usage.
 
 <Note>
 **Permission required:** `usage:view_all` (whole team) or `usage:view_self` (your own only)
 </Note>
+
+### Query Parameters
+
+<ParamField query="kind" type="string">
+Same as [Get Usage](/features/memorylake/api-reference/usage/get-usage)'s kind: model_call counts model calls only, app_meter app meters only. Leave it out to count everything.
+</ParamField>
+
+<ParamField query="group_by" type="array">
+Set to model to add each window's per-model breakdown (by_model).
+</ParamField>
 
 <RequestExample>
 ```bash cURL
@@ -24,15 +34,37 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/summary
 
 <ResponseField name="data" type="object">
 <Expandable title="Usage Summary object">
+  <ResponseField name="export_limits" type="object">
+  Limits on exporting usage and log records from the console on this deployment
+  <Expandable title="Usage Export Limits object">
+    <ResponseField name="max_active" type="integer">Most exports one person can have running at once</ResponseField>
+    <ResponseField name="max_rows" type="integer">Most records one export file holds</ResponseField>
+    <ResponseField name="ttl_days" type="integer">Days a finished export file can be downloaded</ResponseField>
+  </Expandable>
+  </ResponseField>
   <ResponseField name="last_7_days" type="object">
   The trailing 7 days, today included
   <Expandable title="Usage Summary Window object">
     <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
     <ResponseField name="end_date" type="string">Last day included, YYYY-MM-DD</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+    <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
     <ResponseField name="requests" type="integer">Number of requests</ResponseField>
     <ResponseField name="start_date" type="string">First day included, YYYY-MM-DD</ResponseField>
     <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+    <ResponseField name="by_model" type="array">
+    Present only with group_by=model: this window's per-model breakdown, sorted by name
+    <Expandable title="Usage By Model object">
+      <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
+      <ResponseField name="model" type="string">Model name, or the name of an app meter (for example files_process, memory_input, retrieval_call, search_call)</ResponseField>
+      <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
+      <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+      <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
+      <ResponseField name="requests" type="integer">Number of requests</ResponseField>
+      <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+    </Expandable>
+    </ResponseField>
   </Expandable>
   </ResponseField>
   <ResponseField name="month_to_date" type="object">
@@ -40,10 +72,24 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/summary
   <Expandable title="Usage Summary Window object">
     <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
     <ResponseField name="end_date" type="string">Last day included, YYYY-MM-DD</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+    <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
     <ResponseField name="requests" type="integer">Number of requests</ResponseField>
     <ResponseField name="start_date" type="string">First day included, YYYY-MM-DD</ResponseField>
     <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+    <ResponseField name="by_model" type="array">
+    Present only with group_by=model: this window's per-model breakdown, sorted by name
+    <Expandable title="Usage By Model object">
+      <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
+      <ResponseField name="model" type="string">Model name, or the name of an app meter (for example files_process, memory_input, retrieval_call, search_call)</ResponseField>
+      <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
+      <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+      <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
+      <ResponseField name="requests" type="integer">Number of requests</ResponseField>
+      <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+    </Expandable>
+    </ResponseField>
   </Expandable>
   </ResponseField>
   <ResponseField name="scope" type="string">Whose consumption the figures cover: team (caller holds usage:view_all) or self (only usage:view_self — the caller's own usage, including their API keys; API key usage before 2026-05-21 was recorded under the key itself and is not part of the self figures)</ResponseField>
@@ -53,10 +99,24 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/summary
   <Expandable title="Usage Summary Window object">
     <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
     <ResponseField name="end_date" type="string">Last day included, YYYY-MM-DD</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+    <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
     <ResponseField name="requests" type="integer">Number of requests</ResponseField>
     <ResponseField name="start_date" type="string">First day included, YYYY-MM-DD</ResponseField>
     <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+    <ResponseField name="by_model" type="array">
+    Present only with group_by=model: this window's per-model breakdown, sorted by name
+    <Expandable title="Usage By Model object">
+      <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
+      <ResponseField name="model" type="string">Model name, or the name of an app meter (for example files_process, memory_input, retrieval_call, search_call)</ResponseField>
+      <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
+      <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+      <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
+      <ResponseField name="requests" type="integer">Number of requests</ResponseField>
+      <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+    </Expandable>
+    </ResponseField>
   </Expandable>
   </ResponseField>
 </Expandable>
@@ -68,31 +128,75 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/summary
   "success": true,
   "message": "Operation completed successfully",
   "data": {
+    "export_limits": {
+      "max_active": 1,
+      "max_rows": 1,
+      "ttl_days": 1
+    },
     "last_7_days": {
       "completion_tokens": 1200000,
       "end_date": "example",
+      "model_call_requests": 1,
       "prompt_tokens": 1200000,
+      "quota": 1,
       "requests": 1,
       "start_date": "example",
-      "used_tokens": 1200000
+      "used_tokens": 1200000,
+      "by_model": [
+        {
+          "completion_tokens": 1200000,
+          "model": "example",
+          "model_call_requests": 1,
+          "prompt_tokens": 1200000,
+          "quota": 1,
+          "requests": 1,
+          "used_tokens": 1200000
+        }
+      ]
     },
     "month_to_date": {
       "completion_tokens": 1200000,
       "end_date": "example",
+      "model_call_requests": 1,
       "prompt_tokens": 1200000,
+      "quota": 1,
       "requests": 1,
       "start_date": "example",
-      "used_tokens": 1200000
+      "used_tokens": 1200000,
+      "by_model": [
+        {
+          "completion_tokens": 1200000,
+          "model": "example",
+          "model_call_requests": 1,
+          "prompt_tokens": 1200000,
+          "quota": 1,
+          "requests": 1,
+          "used_tokens": 1200000
+        }
+      ]
     },
     "scope": "team",
     "timezone": "example",
     "today": {
       "completion_tokens": 1200000,
       "end_date": "example",
+      "model_call_requests": 1,
       "prompt_tokens": 1200000,
+      "quota": 1,
       "requests": 1,
       "start_date": "example",
-      "used_tokens": 1200000
+      "used_tokens": 1200000,
+      "by_model": [
+        {
+          "completion_tokens": 1200000,
+          "model": "example",
+          "model_call_requests": 1,
+          "prompt_tokens": 1200000,
+          "quota": 1,
+          "requests": 1,
+          "used_tokens": 1200000
+        }
+      ]
     }
   }
 }
@@ -107,5 +211,6 @@ Errors answer with `success: false`, a `message` and an `error_code`. See [Error
 | --- | --- |
 | `401` | The API key is missing, invalid, disabled or expired |
 | `403` | The key is not allowed to do this |
+| `422` | The body or a parameter failed validation |
 | `429` | Too many requests. Wait for the time in `Retry-After` |
 | `500` | Server-side error |

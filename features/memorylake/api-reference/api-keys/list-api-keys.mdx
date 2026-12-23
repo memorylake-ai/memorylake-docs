@@ -25,12 +25,16 @@ Number of items per page (1–100)
 Token from the previous page. Opaque — do not construct or parse it.
 </ParamField>
 
-<ParamField query="name_fuzzy" type="string">
-Case-insensitive substring match on the key name
+<ParamField query="page" type="integer">
+1-based page number, an alternative to continuation_token for callers that page by number (the response total gives the page count). Send one or the other, not both; with neither you get the first page. Like the token, it pages by offset: rows created or deleted while you page can make a row appear twice or not at all. (1–1000000)
+</ParamField>
+
+<ParamField query="q" type="string">
+Free-text search: case-insensitive substring match on the key name
 </ParamField>
 
 <ParamField query="status" type="string">
-Only keys in this state (the status field). One of: `enabled`, `disabled`, `expired`.
+Only keys in this state (the status field). One of: `active`, `disabled`, `expired`.
 </ParamField>
 
 <ParamField query="owner_principal_id" type="string">
@@ -47,17 +51,33 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys' \
 ### Response
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response API Key object">
+<Expandable title="API Key List object">
   <ResponseField name="items" type="array">
   List of items in the current page
   <Expandable title="API Key object">
-    <ResponseField name="allowed_ips" type="array">Client IPs or CIDR ranges this key may be used from. Empty array = no restriction.</ResponseField>
+    <ResponseField name="allowed_cidrs" type="array">Client IPs or CIDR ranges this key may be used from. Empty array = no restriction.</ResponseField>
     <ResponseField name="created_at" type="integer">Creation time, Unix seconds</ResponseField>
+    <ResponseField name="heartbeat" type="object">
+    Experimental heartbeat setting, as set in the console's API key page.
+    <Expandable title="API Key Heartbeat object">
+      <ResponseField name="enabled" type="boolean">Whether the heartbeat is on</ResponseField>
+      <ResponseField name="timeout_seconds" type="integer">Heartbeat timeout in seconds. Required between 30 and 90 when enabled; 0 when never set.</ResponseField>
+    </Expandable>
+    </ResponseField>
     <ResponseField name="id" type="string">Stable identifier of this API key</ResponseField>
     <ResponseField name="is_system" type="boolean">true for keys the platform created for its own use (for example the console playground)</ResponseField>
     <ResponseField name="key_prefix" type="string">First 8 characters of the key body. The full key is never returned by read endpoints.</ResponseField>
     <ResponseField name="name" type="string">Display name</ResponseField>
-    <ResponseField name="status" type="string">Current state of the key. One of: `enabled`, `disabled`, `expired`.</ResponseField>
+    <ResponseField name="resource" type="string">Full identifier of this object in the permission service, &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;. Pass it unchanged as resource to the access check; do not build it yourself</ResponseField>
+    <ResponseField name="restricted_grants" type="array">Restricted capabilities the key may use (billing_spend); empty when none</ResponseField>
+    <ResponseField name="scopes" type="array">
+    What the key may call (effective scopes; see [Create API Key](/features/memorylake/api-reference/api-keys/create-api-key))
+    <Expandable title="API Key Scope object">
+      <ResponseField name="access" type="string">read, or write (includes read)</ResponseField>
+      <ResponseField name="app_id" type="string">"*" (the platform API and every app installed in the team) or "platform" (the platform API only)</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="status" type="string">Current state of the key: active (usable), disabled, or expired</ResponseField>
     <ResponseField name="backup_group" type="string">Fallback model-routing group. Omitted = none.</ResponseField>
     <ResponseField name="expires_at" type="integer">Expiry time, Unix seconds. Omitted when the key never expires.</ResponseField>
     <ResponseField name="group" type="string">Model-routing group the key's requests use. Omitted = the owner's own group.</ResponseField>
@@ -88,15 +108,29 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys' \
   "data": {
     "items": [
       {
-        "allowed_ips": [
+        "allowed_cidrs": [
           "example"
         ],
         "created_at": 1760000000,
+        "heartbeat": {
+          "enabled": true,
+          "timeout_seconds": 1
+        },
         "id": "40c8c8eba1dca6d1ba4bd63384a16d3c",
         "is_system": true,
         "key_prefix": "f6e5d4c3",
         "name": "Example name",
-        "status": "enabled",
+        "resource": "example",
+        "restricted_grants": [
+          "example"
+        ],
+        "scopes": [
+          {
+            "access": "read",
+            "app_id": "09c68194cc9fe23b8b4ad5f96e9cc0ff"
+          }
+        ],
+        "status": "active",
         "backup_group": "example",
         "expires_at": 1760000000,
         "group": "example",

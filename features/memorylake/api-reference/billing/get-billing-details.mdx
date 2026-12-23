@@ -7,7 +7,7 @@ description: "Returns the buyer details printed on the invoice"
 GET /openapi/memorylake/admin/v1/billing/invoices/{invoice_id}/billing-details
 ```
 
-Returns the buyer details printed on the invoice. saved false means none are saved yet: the fields are then a suggestion from the profile of the member the invoice was issued to.
+Returns the buyer details printed on the invoice. saved false means none are saved yet: the fields are then a suggestion — the team's billing profile when it has one (from_billing_profile is true), otherwise the name and email of the member the invoice was issued to. Changed 2026-12-02: the suggestion used to come from the member only; teams with a billing profile now get the profile.
 
 <Note>
 **Permission required:** `invoice:read`
@@ -33,10 +33,11 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoi
   <ResponseField name="address" type="string">Billing address</ResponseField>
   <ResponseField name="company_name" type="string">Company name</ResponseField>
   <ResponseField name="contact_email" type="string">Contact email</ResponseField>
+  <ResponseField name="from_billing_profile" type="boolean">true = the fields are a suggestion taken from the team's billing profile (only when saved is false)</ResponseField>
   <ResponseField name="invoice_id" type="string">The invoice</ResponseField>
   <ResponseField name="invoice_type" type="string">individual = issued to a person (name); business = issued to a company (company_name)</ResponseField>
   <ResponseField name="name" type="string">Person's name</ResponseField>
-  <ResponseField name="saved" type="boolean">false = nothing is saved yet: the fields are a suggestion from the profile of the member the invoice was issued to (or empty), and the PDF is the provider's</ResponseField>
+  <ResponseField name="saved" type="boolean">false = nothing is saved yet: the fields are a suggestion — the team's billing profile when it has one (from_billing_profile is then true), otherwise the name and email of the member the invoice was issued to (or empty) — and the PDF is the provider's</ResponseField>
   <ResponseField name="tax_id" type="string">Tax identification number</ResponseField>
   <ResponseField name="updated_at" type="integer">When they were last saved, Unix seconds</ResponseField>
 </Expandable>
@@ -51,6 +52,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoi
     "address": "example",
     "company_name": "Example company",
     "contact_email": "alice@example.com",
+    "from_billing_profile": false,
     "invoice_id": "19c056571f855cb3f9252ccbcaada863",
     "invoice_type": "individual",
     "name": "Example name",

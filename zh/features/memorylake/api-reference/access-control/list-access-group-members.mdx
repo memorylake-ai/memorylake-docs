@@ -9,14 +9,18 @@ GET /openapi/memorylake/admin/v1/access-groups/{group_id}/members
 
 列出用户组的成员。
 
+主组：列出角色为该组的成员（与[列出成员](/zh/features/memorylake/api-reference/members/list-members)按 `role` 筛选的结果相同）。任何成员都可以查看。
+
 <Note>
-**所需权限：** `access_group:view`
+**所需权限：** 取决于您发送的内容：
+
+- `group_id` 不是主组时：`access_group:view`
 </Note>
 
 ### 路径参数
 
 <ParamField path="group_id" type="string" required>
-标识符
+标识。对主组而言，它就是成员、邀请和虚拟成员的 `role` 字段所取的值（`tenant_owner`、`tenant_admin`、`tenant_member` 或自定义键）
 </ParamField>
 
 ### 查询参数
@@ -29,6 +33,10 @@ GET /openapi/memorylake/admin/v1/access-groups/{group_id}/members
 上一页返回的令牌
 </ParamField>
 
+<ParamField query="page" type="integer">
+从 1 开始的页码，供按页码翻页的调用方替代 `continuation_token` 使用（响应中的 `total` 给出总页数）。二者只能传其一，不能同时传；都不传时返回第一页。与令牌一样按偏移量分页：翻页期间新建或删除的行可能导致某行出现两次或不出现。（1–1000000）
+</ParamField>
+
 <RequestExample>
 ```bash cURL
 curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups/7013fb5c15cfb29411f040967354b8a3/members' \
@@ -39,12 +47,14 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
 ### 响应
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Access Group Member 对象">
+<Expandable title="Access Group Member List 对象">
   <ResponseField name="items" type="array">
   当前页的条目列表
   <Expandable title="Access Group Member 对象">
     <ResponseField name="display_name" type="string">显示名称</ResponseField>
     <ResponseField name="principal_id" type="string">成员（`principal_id`）</ResponseField>
+    <ResponseField name="email" type="string">仅返回给团队所有者和管理员</ResponseField>
+    <ResponseField name="username" type="string">仅返回给团队所有者和管理员</ResponseField>
   </Expandable>
   </ResponseField>
   <ResponseField name="continuation_token" type="string">用于获取下一页的令牌；最后一页不返回</ResponseField>
@@ -61,7 +71,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
     "items": [
       {
         "display_name": "Alice",
-        "principal_id": "49b644614e94aee28676b2896c65cb75"
+        "principal_id": "49b644614e94aee28676b2896c65cb75",
+        "email": "alice@example.com",
+        "username": "alice"
       }
     ],
     "continuation_token": "eyJvZmZzZXQiOjIwfQ",

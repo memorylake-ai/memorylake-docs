@@ -1,0 +1,113 @@
+---
+title: "从早先的资源访问接口迁移"
+description: "早先每个资源访问接口由哪个接口取代、哪些行为不同、早先的接口何时停用"
+---
+
+早先的资源访问接口已弃用，取代它们的是[按资源管理访问权限](/zh/features/memorylake/api-reference/access-control/manage-resource-access)和[按成员、用户组管理访问范围](/zh/features/memorylake/api-reference/access-control/manage-access-scope)中的接口。
+
+早先的接口包括：
+
+- 五个通用接口：`getResourceAccess`、`listResourcePermissionLevelOptions`、`setResourcePermissionLevel`、`addResourceScopeGrant` 和 `removeResourceScopeGrant`，路径为 `/openapi/memorylake/admin/v1/access/resources/{type}/{id}` 和 `/openapi/platform/v1/teams/{team}/access/resources/{type}/{id}`；
+- 按资源类型展开的同样五个接口，例如 `getProjectAccess`、`addWorkspaceScopeGrant`，路径为 `/openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}`。共十一种类型，即五十五个接口。
+
+## 时间安排
+
+| 阶段 | 您会看到什么 |
+|---|---|
+| 现在 | 早先的接口照常可用：请求、响应和错误码都不变。它们的响应带两个头：`Deprecation: @<Unix 秒>`（RFC 9745），表示弃用生效的时刻；`Link: <…>; rel="successor-version"`，指向替代接口。每次调用以该响应头里的日期为准。 |
+| 公布停用日期 | 停用日期会提前公布，并通过 `Sunset` 响应头（RFC 8594）告知，且距 `Deprecation` 的日期至少 180 天。在此之前不会有 `Sunset` 头，也没有定下日期。 |
+| 停用之后 | 早先的接口将返回 `410`，错误信息中带新路径；之后改为返回 `404`。 |
+
+日期请以响应头为准，不要以本页为准。要找出仍在调用的地方，可以记录带 `Deprecation` 头的响应。
+
+私有化部署中，是否以及何时停用早先的接口由您的管理员决定。
+
+## 切换之前
+
+- **新的基址。** 新接口只在 `/openapi/platform/v1/teams/{team}` 下提供；`{team}` 是您团队的 `id`（[获取团队信息](/zh/features/memorylake/api-reference/team/get-team)），必须是您的 API Key 所属的团队。成员和用户组的访问范围接口也请使用这个路径。
+- **资源类型用全名。** 新路径里的类型是全名，例如 `memorylake:project`，而不是路径片段（见下表）。
+- **主体。** 早先的 `subject_type` `members` / `access-groups` 改为 `subject_kind` `person` / `group`。ID 不变：成员的 `principal_id`，或用户组 ID。
+- **分页。** 列表用 `page_size` 和 `continuation_token` 分页。
+- **状态码。** 新建返回 `201`；早先的接口返回 `200`。
+
+## 资源类型
+
+| 早先的路径片段 | 新的 `{type}` | 新的 `{id}` |
+|---|---|---|
+| `workspaces/{workspace_id}` | `memorylake:workspace` | 工作空间 ID |
+| `projects/{project_id}` | `memorylake:project` | 项目 ID |
+| `actors/{actor_id}` | `memorylake:actor` | Actor ID |
+| `agents/{agent_id}` | `memorylake:agent` | Agent ID |
+| `skills/{skill_id}` | `memorylake:skill` | 技能 ID |
+| `boundaries/{boundary_id}` | `memorylake:boundary` | Boundary ID |
+| `workspaces/{workspace_id}/actors/{actor_id}` | `memorylake:workspace_actor` | `<workspace_id>%2F<actor_id>` |
+| `workspaces/{workspace_id}/agents/{agent_id}` | `memorylake:workspace_agent` | `<workspace_id>%2F<agent_id>` |
+| `db-connections/{connection_id}` | `memorylake:dbconn` | 数据库连接 ID |
+| `db-datasources/{datasource_id}` | `memorylake:db_datasource` | 数据源 ID |
+| `analysis-models/{model_id}` | `memorylake:analysis_model` | 分析模型 ID |
+
+## 逐个接口对照
+
+按类型展开的接口与同一动作的通用接口行为相同：`get{Type}Access` 同 `getResourceAccess`，`list{Type}PermissionLevelOptions` 同 `listResourcePermissionLevelOptions`，依此类推。它们的 `Link` 头指向通用接口，而通用接口也已弃用：请直接改用新接口。
+
+| 早先 | 新 | 变化 |
+|---|---|---|
+| `getResourceAccess`（`get{Type}Access`） | `listResourceAccessGrants`，配合 `getResourceAccessSummary` | 名单分页，并包含主组行、继承行和常规访问权限。每行给出级别来源（`level_source`）、您可以改成的级别（`settable_levels`）以及能否移除（`removable`）。概览给出常规访问权限、人数统计和您自己的情况。要查看谁不能访问以及原因，请用 `listResourceAccessMembers` |
+| `listResourcePermissionLevelOptions`（`list{Type}PermissionLevelOptions`） | `listResourceAccessGrants` 每行上的 `settable_levels` 和 `level_blocked`；还没有级别的人用 `listResourceAccessGrantCandidates` | 不再需要逐个主体单独调用 |
+| `setResourcePermissionLevel`（`set{Type}PermissionLevel`） | 主体在这里还没有级别时用 `createResourceAccessGrant`；修改用 `updateResourceAccessGrant`；早先的 `none` 改用 `deleteResourceAccessGrant` | 早先一步设定最终级别，新接口把三种情况分开：授予只能提升（相同或更低的级别返回 `409 TARGET_TIER_NOT_LOWER`），修改用 `PATCH`。新接口也接受用户组，早先的接口不接受 |
+| `addResourceScopeGrant`（`add{Type}ScopeGrant`） | `setMemberAccessScope` 或 `setAccessGroupAccessScope`：把资源加入主体的访问范围（步骤见下文） | **与授予级别不是一回事。** 早先的接口把资源放进主体的访问范围，不给级别。访问范围现在在成员或用户组上编辑。要在资源上给某人级别，请改用 `createResourceAccessGrant`：那是另一种变更，不是换了名字 |
+| `removeResourceScopeGrant`（`remove{Type}ScopeGrant`） | `setMemberAccessScope` 或 `setAccessGroupAccessScope`：把资源移出主体的访问范围（步骤见下文） | `deleteResourceAccessGrant` 移除的是在资源上授予的级别，而不是访问范围里的条目。同一主体可以两者都有；`listResourceAccessGrants` 上的 `level_source` 告诉您看到的是哪一种 |
+
+### 访问范围条目与级别并存
+
+用 `addResourceScopeGrant` 加入的是访问范围条目，不是级别，迁移后仍然有效。要移除，请编辑成员或用户组的访问范围。`deleteResourceAccessGrant` 不会动它，只有一个例外：如果用户组在该资源上没有自己的级别，它会把该资源移出用户组的访问范围，与控制台的移除按钮一致。
+
+### 在访问范围里增删单个资源
+
+早先的接口一次只改一个资源；访问范围的写入接口会替换您发送的每种类型的整份列表，只发这一个资源会丢掉其他资源，或让原本不受限的成员变成受限。请分四步：
+
+<Steps>
+<Step title="读取">
+读取成员或用户组的访问范围，记下 `ETag`。
+</Step>
+<Step title="检查模式">
+找到该资源类型对应的条目。`mode` 为 `all` 的成员已经能访问这一类型的全部资源，无需添加（早先的接口在这里返回 `409`）。
+</Step>
+<Step title="修改列表">
+在该条目的 `instances` 中加入或移除这个资源，其他实例保持不变。
+</Step>
+<Step title="带 If-Match 写入">
+只把这一类型的条目带上 `If-Match` 写回。收到 `412` 时从第一步重来。
+</Step>
+</Steps>
+
+## 示例：设置成员的级别
+
+早先：
+
+```bash
+curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access/projects/<project_id>/permission-levels/members/<principal_id>' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{"level": "write", "reason": "加入项目组"}'
+```
+
+现在，成员在该项目上还没有级别时：
+
+```bash
+curl -X POST 'https://app.memorylake.ai/openapi/platform/v1/teams/<team>/access/resources/memorylake:project/<project_id>/grants' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 6c0d8a52-3f1e-4a7b-9b2d-0e5f4c3b2a19' \
+  -d '{"subject_kind": "person", "subject_id": "<principal_id>", "level": "write", "reason": "加入项目组"}'
+```
+
+成员已有级别时，用 `PATCH …/grants/person/<principal_id>`，请求体 `{"level": "write"}`。早先用 `"level": "none"` 的，改为 `DELETE …/grants/person/<principal_id>`。
+
+## 检查清单
+
+- [ ] 对早先接口的调用都已替换；日志中不再出现带 `Deprecation` 头的响应。
+- [ ] 调用使用 `/openapi/platform/v1/teams/{team}` 和类型全名，绑定到工作空间的 Actor、Agent 的 ID 中使用 `%2F`。
+- [ ] 增删访问范围条目的代码改为编辑成员或用户组的访问范围，设置级别的代码改用授予相关的接口。
+- [ ] 授予时带 `Idempotency-Key`；按[按资源管理访问权限](/zh/features/memorylake/api-reference/access-control/manage-resource-access)「并发、重试与幂等」一节的说明处理 `409`、`412` 和 `404`。
+- [ ] 如果您的部署要求，API Key 已满足执行敏感变更的条件。

@@ -9,18 +9,30 @@ PUT /openapi/memorylake/admin/v1/access-groups/{group_id}/access-scope
 
 Replaces, per listed resource type, the instances the group gives its members access to. A group only adds access: mode all removes the type's instances from the group and limits nobody. Project instances need their workspace_id. The response is the scope as [Get Access Group Access Scope](/features/memorylake/api-reference/access-control/get-access-group-access-scope) returns it, so view is required as well.
 
+scopes[].excluded (optional) replaces the subject's own denials on that type: omit it to leave them unchanged, [] to clear them. reason is optional. The response is the access scope after the write in the requested view (query view, default basic). A 412 carries data.version (the current fingerprint) and, when known, data.changed_by / data.changed_at. The ETag also changes when someone denies the subject an instance from the resource's side ([`createResourceAccessDenial`](/features/memorylake/api-reference/access-control/manage-resource-access)).
+
 The response carries an `ETag` header (the same value a GET of this resource returns). Send it back in `If-Match` to make the write conditional: when the resource has changed in the meantime the write is refused with 412 and nothing is changed. The check narrows, but does not fully close, the window for a concurrent overwrite — two writers that pass it at the same instant can both write.
 
-<Note>
-**Permission required:** `access_group:manage` and `access_group:view`
+Primary groups: a primary group's access scope limits its members; the owner group cannot be limited (409). Writing it needs permission to manage permission rules.
 
+<Note>
+**Permission required:** depends on what you send:
+
+- When `group_id` is not a primary group: `access_group:manage` and `access_group:view`
+- When `group_id` is a primary group (`tenant_owner`, `tenant_admin`, `tenant_member` or a custom primary group): `policy:manage`
 - Changes that give someone an admin role, or that reduce what an admin can reach, also require the team owner or an admin.
 </Note>
 
 ### Path Parameters
 
 <ParamField path="group_id" type="string" required>
-Identifier
+Identifier. For a primary group it is the value the role field of members, invitations and virtual members takes (tenant_owner, tenant_admin, tenant_member or a custom key)
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="view" type="string" default="basic">
+basic (default): the scope per type. full: what the console's access scope editor shows — per type whether it can be edited and why not, each instance's name, level and where it comes from, the subject's denials (excluded) with what they block, version and subject. Both views carry the same ETag.
 </ParamField>
 
 ### Headers
@@ -31,15 +43,18 @@ Optional. The ETag from a previous read of this resource. The write is refused w
 
 ### Request Body
 
-<ParamField body="reason" type="string" required>
-Why the change is made; recorded in the audit log
-</ParamField>
-
 <ParamField body="scopes" type="array" required>
-Each listed resource type's instance list is replaced by the given one; mode all removes the type's instances (a group never limits anyone). Types not listed keep their current list.
+Each listed resource type's instance list is replaced by the given one; mode all removes the type's instances (a group never limits anyone). Types not listed keep their current list. An exclusion group takes only excluded, a grant group only instances (409 GROUP_DIRECTION_GRANT / GROUP_DIRECTION_EXCLUDE).
 <Expandable title="Access Scope Entry object">
   <ParamField body="scopes[].mode" type="string" required>all = every instance; instances = only the listed ones</ParamField>
   <ParamField body="scopes[].resource_type" type="string" required>Resource type, e.g. memorylake:project</ParamField>
+  <ParamField body="scopes[].excluded" type="array">
+  Optional. The subject's own denials on this type, replacing the current ones: omit to leave them unchanged, [] to clear them. A denied instance is unreachable whatever else grants it; an id may not be both in instances and here (409 SCOPE_EXCLUSION_CONFLICTS_GRANT), and the team owner cannot be denied (409 EXCLUSION_NOT_ALLOWED_ON_OWNER).
+  <Expandable title="Access Scope Exclusion object">
+    <ParamField body="scopes[].excluded[].id" type="string" required>Instance id</ParamField>
+    <ParamField body="scopes[].excluded[].workspace_id" type="string">Parent workspace of a project instance (filled in when omitted)</ParamField>
+  </Expandable>
+  </ParamField>
   <ParamField body="scopes[].instances" type="array">
   Instances when mode is instances; may be empty
   <Expandable title="Access Scope Instance object">
@@ -52,17 +67,26 @@ Each listed resource type's instance list is replaced by the given one; mode all
 </Expandable>
 </ParamField>
 
+<ParamField body="reason" type="string">
+Optional. Why the change is made; recorded in the audit log. Omitted or empty records no reason.
+</ParamField>
+
 <RequestExample>
 ```bash cURL
 curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups/7013fb5c15cfb29411f040967354b8a3/access-scope' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Content-Type: application/json' \
   -d '{
-    "reason": "example",
     "scopes": [
       {
         "mode": "all",
         "resource_type": "example",
+        "excluded": [
+          {
+            "id": "fdab96de27f364284dde2fc1cec38c69",
+            "workspace_id": "d15fddb90300ceb404a8376b1808f503"
+          }
+        ],
         "instances": [
           {
             "id": "185afe41ca6ac4566fdc7a9adeabf5a0",
@@ -72,7 +96,8 @@ curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
           }
         ]
       }
-    ]
+    ],
+    "reason": "example"
   }'
 ```
 </RequestExample>
@@ -83,7 +108,7 @@ curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
 <Expandable title="Access Group Access Scope object">
   <ResponseField name="group_id" type="string">The group</ResponseField>
   <ResponseField name="scopes" type="array">
-  One entry per scopable resource type; a group only ever adds access
+  One entry per scopable resource type. A primary group's scope limits its members; any other group only ever adds access
   <Expandable title="Access Scope Entry object">
     <ResponseField name="mode" type="string">all = every instance; instances = only the listed ones</ResponseField>
     <ResponseField name="resource_type" type="string">Resource type, e.g. memorylake:project (see GET /permission-catalog)</ResponseField>
@@ -102,6 +127,7 @@ curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
     </ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="primary" type="boolean">true for a primary group: its access scope limits what its members reach (like a member's own scope). Other groups' scopes only ever add access</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -131,7 +157,8 @@ curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
           }
         ]
       }
-    ]
+    ],
+    "primary": false
   }
 }
 ```

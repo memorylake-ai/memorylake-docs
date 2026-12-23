@@ -68,10 +68,11 @@ curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoi
   <ResponseField name="address" type="string">账单地址</ResponseField>
   <ResponseField name="company_name" type="string">公司名称</ResponseField>
   <ResponseField name="contact_email" type="string">联系邮箱</ResponseField>
+  <ResponseField name="from_billing_profile" type="boolean">`true` = 各字段是取自团队账单资料的建议值（仅在 `saved` 为 `false` 时）</ResponseField>
   <ResponseField name="invoice_id" type="string">发票</ResponseField>
   <ResponseField name="invoice_type" type="string">`individual` 表示开具给个人（`name`）；`business` 表示开具给公司（`company_name`）</ResponseField>
   <ResponseField name="name" type="string">人员姓名</ResponseField>
-  <ResponseField name="saved" type="boolean">false 表示尚未保存任何内容：字段值是根据发票开具对象成员的资料给出的建议（或为空），PDF 为服务商提供的版本</ResponseField>
+  <ResponseField name="saved" type="boolean">`false` = 尚未保存：各字段为建议值——团队有账单资料时取自账单资料（此时 `from_billing_profile` 为 `true`），否则为发票开具对象成员的姓名与邮箱（或为空）——PDF 为服务商出具的版本</ResponseField>
   <ResponseField name="tax_id" type="string">纳税人识别号</ResponseField>
   <ResponseField name="updated_at" type="integer">上次保存时间，Unix 秒级时间戳</ResponseField>
 </Expandable>
@@ -86,6 +87,7 @@ curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoi
     "address": "example",
     "company_name": "Example company",
     "contact_email": "alice@example.com",
+    "from_billing_profile": false,
     "invoice_id": "19c056571f855cb3f9252ccbcaada863",
     "invoice_type": "individual",
     "name": "Example name",

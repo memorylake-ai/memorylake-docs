@@ -9,6 +9,10 @@ GET /openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}
 
 列出所有能访问该资源的成员和用户组，以及各自的原因（角色、访问范围、用户组、所属工作空间或权限级别），同时列出不能访问的成员，以及您在这里可以设置的权限级别。您自己也必须能查看该资源。
 
+<Warning>
+已弃用。在公布停用日期之前该接口照常可用，响应会带 `Deprecation` 头。请改用[按资源管理访问权限](/zh/features/memorylake/api-reference/access-control/manage-resource-access)中的接口，参见[从早先的资源访问接口迁移](/zh/features/memorylake/api-reference/access-control/migrate-resource-access)。
+</Warning>
+
 | `resource_type` | `resource_id` 取值 | 所需权限 |
 |---|---|---|
 | `workspaces` | `workspace_id` | `workspace:assign`（作用于 `workspace_id`）或 `access_group:view`<br />同时需要：`workspace:read`（作用于 `workspace_id`） |

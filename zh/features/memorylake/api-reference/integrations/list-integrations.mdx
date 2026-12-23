@@ -25,6 +25,10 @@ GET /openapi/memorylake/admin/v1/integrations
 上一页返回的令牌。不透明——请勿自行构造或解析。
 </ParamField>
 
+<ParamField query="page" type="integer">
+从 1 开始的页码，供按页码翻页的调用方替代 `continuation_token` 使用（响应中的 `total` 给出总页数）。二者只能传其一，不能同时传；都不传时返回第一页。与令牌一样按偏移量分页：翻页期间新建或删除的行可能导致某行出现两次或不出现。（1–1000000）
+</ParamField>
+
 <ParamField query="workspace_id" type="string">
 仅返回此工作空间的集成
 </ParamField>
@@ -43,7 +47,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/integrations'
 ### 响应
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Integration 对象">
+<Expandable title="Integration List 对象">
   <ResponseField name="items" type="array">
   当前页的条目列表
   <Expandable title="Integration 对象">

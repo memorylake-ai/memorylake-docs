@@ -23,6 +23,10 @@ Number of items per page (1–100)
 Token from the previous page. Opaque — do not construct or parse it.
 </ParamField>
 
+<ParamField query="page" type="integer">
+1-based page number, an alternative to continuation_token for callers that page by number (the response total gives the page count). Send one or the other, not both; with neither you get the first page. Like the token, it pages by offset: rows created or deleted while you page can make a row appear twice or not at all. (1–1000000)
+</ParamField>
+
 <ParamField query="status" type="string">
 Only return invitations in this state. One of: `pending`, `accepted`, `rejected`, `expired`, `revoked`.
 </ParamField>
@@ -41,7 +45,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/invitations' 
 ### Response
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Invitation object">
+<Expandable title="Invitation List object">
   <ResponseField name="items" type="array">
   List of items in the current page
   <Expandable title="Invitation object">
@@ -49,7 +53,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/invitations' 
     <ResponseField name="email" type="string">Invitee email address (normalised to lowercase)</ResponseField>
     <ResponseField name="expires_at" type="integer">Expiry time of the current invitation email, Unix seconds</ResponseField>
     <ResponseField name="id" type="string">Stable identifier of this invitation</ResponseField>
-    <ResponseField name="role" type="string">Role the invitee will hold on acceptance: tenant_admin | tenant_member | &lt;custom role&gt;</ResponseField>
+    <ResponseField name="role" type="string">Role the invitee will hold on acceptance: tenant_admin | tenant_member | &lt;custom primary group&gt;</ResponseField>
     <ResponseField name="status" type="string">Invitation state. One of: `pending`, `accepted`, `rejected`, `expired`, `revoked`.</ResponseField>
     <ResponseField name="accepted_at" type="integer">Acceptance time, Unix seconds. Present only when accepted.</ResponseField>
     <ResponseField name="accepted_principal_id" type="string">principal_id of the member this invitation produced. Present only when accepted.</ResponseField>

@@ -4,7 +4,7 @@ description: "删除 API Key"
 ---
 
 ```
-DELETE /openapi/memorylake/admin/v1/api-keys/{id}
+DELETE /openapi/memorylake/admin/v1/api-keys/{api_key_id}
 ```
 
 删除 API Key。用于发起请求的 Key 不能吊销自身。
@@ -15,7 +15,7 @@ DELETE /openapi/memorylake/admin/v1/api-keys/{id}
 
 ### 路径参数
 
-<ParamField path="id" type="string" required>
+<ParamField path="api_key_id" type="string" required>
 API Key 的标识符
 </ParamField>
 
@@ -27,7 +27,7 @@ API Key 的标识符
 
 <RequestExample>
 ```bash cURL
-curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/9d971b8b5813eb1ecceec31354c101b4' \
+curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/3cb596b9ffbfced70da393d199e32e50' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
 ```

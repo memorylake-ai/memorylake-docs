@@ -4,7 +4,7 @@ description: "Turns a disabled webhook back on, including one disabled after fai
 ---
 
 ```
-POST /openapi/memorylake/admin/v1/webhooks/{webhook_id}/enable
+POST /openapi/memorylake/admin/v1/webhooks/{webhook_id}:enable
 ```
 
 Turns a disabled webhook back on, including one disabled after failures. Events that happened while it was off are not sent automatically; resend them from the deliveries.
@@ -19,10 +19,17 @@ Turns a disabled webhook back on, including one disabled after failures. Events 
 Identifier of the webhook
 </ParamField>
 
+### Headers
+
+<ParamField header="Idempotency-Key" type="string">
+Optional. Retrying with the same value replays the first result instead of acting twice.
+</ParamField>
+
 <RequestExample>
 ```bash cURL
-curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/16522a01eaa7b9feef48caafb0b487a5/enable' \
-  -H 'Authorization: Bearer sk_xxxxxx'
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/16522a01eaa7b9feef48caafb0b487a5:enable' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
 ```
 </RequestExample>
 
@@ -34,14 +41,27 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/165
   <ResponseField name="created_at" type="integer">When the webhook was added, Unix seconds</ResponseField>
   <ResponseField name="description" type="string">Description; empty when none was given</ResponseField>
   <ResponseField name="events" type="array">Selected event types (see [List Event Types](/features/memorylake/api-reference/webhooks/list-webhook-event-types))</ResponseField>
+  <ResponseField name="host" type="string">Host name of url, as shown in lists and confirmations</ResponseField>
+  <ResponseField name="resource" type="string">Full identifier of this object in the permission service, &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;. Pass it unchanged as resource to the access check; do not build it yourself</ResponseField>
   <ResponseField name="secret_last4" type="string">Last four characters of the current signing secret. The full secret is returned only by [Add Webhook](/features/memorylake/api-reference/webhooks/create-webhook) and [Rotate Signing Secret](/features/memorylake/api-reference/webhooks/rotate-webhook-secret).</ResponseField>
-  <ResponseField name="status" type="string">auto_disabled = turned off after every delivery failed for 3 days; enable it after fixing the endpoint. One of: `enabled`, `disabled`, `auto_disabled`.</ResponseField>
+  <ResponseField name="status" type="string">active = events are sent; disabled = turned off (see disabled_reason)</ResponseField>
   <ResponseField name="url" type="string">Endpoint URL events are sent to</ResponseField>
   <ResponseField name="webhook_id" type="string">Identifier of the webhook</ResponseField>
+  <ResponseField name="created_by" type="object">
+  Who added the webhook, for display. For a webhook added with an API key this is the key's creator.
+  <Expandable title="Webhook Creator object">
+    <ResponseField name="departed" type="boolean">true = the person has left the team or was deleted; the name is then withheld</ResponseField>
+    <ResponseField name="display_name" type="string">Display name; absent when departed is true</ResponseField>
+    <ResponseField name="principal_id" type="string">The person's principal_id; absent when unknown</ResponseField>
+  </Expandable>
+  </ResponseField>
   <ResponseField name="created_by_member_id" type="string">Member who added the webhook</ResponseField>
+  <ResponseField name="disabled_reason" type="string">Why it is disabled; absent while active. manual = someone turned it off; consecutive_failures = turned off after every delivery failed for 3 days, enable it after fixing the endpoint</ResponseField>
   <ResponseField name="last_delivery_at" type="integer">Time of the latest attempt, Unix seconds; absent if nothing was sent yet</ResponseField>
   <ResponseField name="last_delivery_succeeded" type="boolean">Whether the latest delivery succeeded</ResponseField>
   <ResponseField name="previous_secret_expires_at" type="integer">Until when the previous secret still signs requests after a rotation, Unix seconds; absent outside that window</ResponseField>
+  <ResponseField name="previous_secret_last4" type="string">Last four characters of the previous signing secret; present only while it still signs requests (see previous_secret_expires_at)</ResponseField>
+  <ResponseField name="secret_created_at" type="integer">When the current signing secret was issued, Unix seconds</ResponseField>
   <ResponseField name="secret_rotated_at" type="integer">When the signing secret was last rotated, Unix seconds; absent if never</ResponseField>
 </Expandable>
 </ResponseField>
@@ -58,14 +78,24 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/165
     "events": [
       "example"
     ],
+    "host": "example",
+    "resource": "example",
     "secret_last4": "example",
-    "status": "enabled",
+    "status": "active",
     "url": "https://example.com/url",
     "webhook_id": "b5f1a133e89a12f450352f1f50843c42",
+    "created_by": {
+      "departed": false,
+      "display_name": "Alice",
+      "principal_id": "7339dacded06fb4b83b7af9b714893be"
+    },
     "created_by_member_id": "cb17cae3f79d7fd264472475d7d5d2fe",
+    "disabled_reason": "manual",
     "last_delivery_at": 1760000000,
     "last_delivery_succeeded": false,
     "previous_secret_expires_at": 1760000000,
+    "previous_secret_last4": "example",
+    "secret_created_at": 1760000000,
     "secret_rotated_at": 1760000000
   }
 }

@@ -1,18 +1,19 @@
 ---
 title: "移除成员"
-description: "将成员移出团队"
+description: "把成员移出团队——已停用成员也可以；对虚拟成员即为删除"
 ---
 
 ```
 DELETE /openapi/memorylake/admin/v1/members/{principal_id}
 ```
 
-将成员移出团队。其在本团队中的 API Key 会被停用（而非删除）。团队所有者无法被移除，调用方也不能移除自己。您只能移除级别低于您的成员：管理员不能移除另一名管理员，除所有者外任何人都不能移除管理员（403 `MEMBER_NOT_BELOW_CALLER`）。通过用户组持有管理员基线的成员，只能由所有者或持有管理员基线的成员移除（403 `ACCESS_DENIED`，`data.operation` 为 `remove_member`）。控制台遵循相同规则。
+把成员移出团队——已停用成员也可以；对虚拟成员即为删除。其在本团队的 API Key 会被停用（不删除），或通过 `keys=transfer&to=` 转交给其他成员。仅持有 `member:manage_virtual` 即可移出虚拟成员。不能移出团队所有者，调用方也不能移出自己。您只能移出级别低于您的成员：管理员不能移出其他管理员，只有所有者能移出管理员（403 `MEMBER_NOT_BELOW_CALLER`）。通过用户组持有管理员基线的成员，只能由所有者或持有管理员基线的人移出（403 `ACCESS_DENIED`，`data.operation` 为 `remove_member`）。控制台适用同样的规则。
 
 <Note>
-**所需权限：** `member:remove`
+**所需权限：** `member:remove` 或 `member:manage_virtual`
 
-- 该成员级别不低于您：管理员，或持有管理员级自定义角色的成员（403 `MEMBER_NOT_BELOW_CALLER`）时：仅团队所有者
+- 该成员不是本团队的虚拟成员时：`member:remove`
+- 该成员级别不低于您：管理员，或持有管理员级自定义主组的成员（403 `MEMBER_NOT_BELOW_CALLER`）时：仅团队所有者
 - 如果改动会让某人获得管理员角色，或会缩小管理员能访问的范围，还需要由团队所有者或管理员操作。
 </Note>
 
@@ -20,6 +21,16 @@ DELETE /openapi/memorylake/admin/v1/members/{principal_id}
 
 <ParamField path="principal_id" type="string" required>
 成员的标识符（`principal_id`）
+</ParamField>
+
+### 查询参数
+
+<ParamField query="keys" type="string">
+可选：如何处理该成员在本团队创建的 API Key。`disable` = 停用并标记为「因创建人被移出而停用」；`transfer` = 转交给 `to_principal_id` 指定的成员，每个 Key 都会生成新密钥（旧密钥立即失效）。`keys` 与 `to_principal_id` 都省略时按原来的方式停用。处理结果在 `data.keys` 中。
+</ParamField>
+
+<ParamField query="to_principal_id" type="string">
+仅在 `keys=transfer` 时使用：接手这些 Key 的有效成员的 `principal_id`。该成员不能接手时返回 400，`data.field` 为 `to_principal_id`，`data.reason` 为 `not_eligible`。
 </ParamField>
 
 ### 请求头
@@ -38,12 +49,56 @@ curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members/db
 
 ### 响应
 
+<ResponseField name="data" type="object">
+<Expandable title="Remove Member 对象">
+  <ResponseField name="keys" type="object">
+  仅在发送了 `keys` 时返回：该成员所创建的 API Key 的处理结果
+  <Expandable title="Removed Member Keys 对象">
+    <ResponseField name="action" type="string">发送的 `keys` 值。可选值：`disable`、`transfer`。</ResponseField>
+    <ResponseField name="disabled" type="integer">已停用的 Key</ResponseField>
+    <ResponseField name="items" type="array">
+    每个 Key 一条
+    <Expandable title="Removed Member Key 对象">
+      <ResponseField name="id" type="integer">Key ID</ResponseField>
+      <ResponseField name="name" type="string">Key 名称</ResponseField>
+      <ResponseField name="rotated" type="boolean">已生成新密钥；旧密钥不再可用</ResponseField>
+      <ResponseField name="transferred" type="boolean">已转交给接收人</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="system_disabled" type="integer">此前已被系统停用、并保持停用的 Key</ResponseField>
+    <ResponseField name="transferred" type="integer">已转交给接收人的 Key</ResponseField>
+    <ResponseField name="failed" type="boolean">成员已被移出但 Key 未能处理时为 `true`；这些 Key 保持停用，仍归被移出的成员</ResponseField>
+    <ResponseField name="failed_reason" type="string">失败时的原因。可选值：`receiver_unavailable`、`error`。</ResponseField>
+    <ResponseField name="to" type="string">接收人（`keys=transfer`）</ResponseField>
+  </Expandable>
+  </ResponseField>
+</Expandable>
+</ResponseField>
+
 <ResponseExample>
 ```json Success (200)
 {
   "success": true,
   "message": "Operation completed successfully",
-  "data": {}
+  "data": {
+    "keys": {
+      "action": "disable",
+      "disabled": 1,
+      "items": [
+        {
+          "id": 1,
+          "name": "Example name",
+          "rotated": false,
+          "transferred": false
+        }
+      ],
+      "system_disabled": 1,
+      "transferred": 1,
+      "failed": false,
+      "failed_reason": "receiver_unavailable",
+      "to": "example"
+    }
+  }
 }
 ```
 </ResponseExample>

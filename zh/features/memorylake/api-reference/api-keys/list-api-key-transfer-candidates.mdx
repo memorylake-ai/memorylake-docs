@@ -1,0 +1,90 @@
+---
+title: "列出 API Key 可转移对象"
+description: "对于创建人已离开团队的 Key：团队中可以接手它的活跃成员（包括所有者、管理员和虚拟成员；已停用成员不包括），最多 50 个，按显示名称排序"
+---
+
+```
+GET /openapi/memorylake/admin/v1/api-keys/{api_key_id}/transfer-candidates
+```
+
+对于创建人已离开团队的 Key：团队中可以接手它的活跃成员（包括所有者、管理员和虚拟成员；已停用成员不包括），最多 50 个，按显示名称排序。Key 不能转移时，按[转移 API Key](/zh/features/memorylake/api-reference/api-keys/transfer-api-key)的方式拒绝。
+
+<Note>
+**所需权限：** `service_account:update`（全部 Key）
+</Note>
+
+### 路径参数
+
+<ParamField path="api_key_id" type="string" required>
+API Key 的标识符
+</ParamField>
+
+### 查询参数
+
+<ParamField query="q" type="string">
+自由文本搜索：按成员显示名称匹配，不区分大小写
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/3cb596b9ffbfced70da393d199e32e50/transfer-candidates' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="API Key Transfer Candidates 对象">
+  <ResponseField name="items" type="array">
+  最多 50 个，按显示名称排序；可用 `q` 缩小范围
+  <Expandable title="API Key Transfer Candidate 对象">
+    <ResponseField name="display_name" type="string">成员的显示名称</ResponseField>
+    <ResponseField name="is_self" type="boolean">该成员就是调用方时为 `true`</ResponseField>
+    <ResponseField name="member_type" type="string">`human` 表示通过邀请加入，`virtual` 表示由所有者/管理员创建的托管身份</ResponseField>
+    <ResponseField name="principal_id" type="string">成员的 `principal_id`（见 `GET /members`）；作为 `to_principal_id` 发送</ResponseField>
+    <ResponseField name="role" type="string">在本团队的主要角色，同 `role`</ResponseField>
+    <ResponseField name="label_key" type="string">预设主组：其显示名称的翻译键（同[列出用户组](/zh/features/memorylake/api-reference/access-control/list-access-groups)的 `label_key`）。自定义主组不返回。</ResponseField>
+    <ResponseField name="role_label" type="string">自定义主组：其显示名称。预设主组不返回。</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="total" type="integer">匹配的成员数，可能多于返回的条目</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "display_name": "Alice",
+        "is_self": true,
+        "member_type": "human",
+        "principal_id": "524cc7c49fd28a3e40046e42c86a80ad",
+        "role": "tenant_member",
+        "label_key": "example",
+        "role_label": "example"
+      }
+    ],
+    "total": 1
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `404` | 资源不存在 |
+| `409` | 请求与当前状态冲突，例如重复或已达上限 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

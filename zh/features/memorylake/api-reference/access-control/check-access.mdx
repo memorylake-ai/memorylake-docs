@@ -1,0 +1,81 @@
+---
+title: "检查访问权限"
+description: "回答调用方（即该 Key 的所有者）能否对该资源执行该操作"
+---
+
+```
+POST /openapi/memorylake/admin/v1/access/check
+```
+
+回答调用方（即该 Key 的所有者）能否对该资源执行该操作。拒绝时返回 200，`allowed=false` 并附原因码。任何成员都可以查询自己。资源写完整标识 `<product>:<type>:<team>:<id>`，原样使用资源所属服务返回的值；团队不是调用方所在的团队时返回 400 `INVALID_ARGUMENT`，`data.reason` 为 `team_mismatch`。操作或资源格式错误、操作属于其他资源类型，或资源类型 / 操作未注册时，返回 400 `INVALID_ARGUMENT`。
+
+<Note>
+**所需权限：** 无——团队任一成员的 Key 都可以调用
+</Note>
+
+### 请求体
+
+<ParamField body="action" type="string" required>
+操作名，格式为 `<product>:<type>.<verb>`
+</ParamField>
+
+<ParamField body="resource" type="string" required>
+资源的完整标识 `<product>:<type>:<team>:<id>`，原样使用资源所属服务返回的 `resource` 字段；团队必须是调用方所在的团队。ID 写 `*` 时询问的是该类型的所有资源
+</ParamField>
+
+<ParamField body="channel" type="string">
+为兼容而保留；操作已不再按渠道提供，因此不影响结果。可选值：`web`、`openapi`、`internal`、``。
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access/check' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "action": "memorylake:project.read",
+    "resource": "memorylake:project:tm_1:p_7",
+    "channel": "web"
+  }'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Access Check Result 对象">
+  <ResponseField name="allowed" type="boolean"></ResponseField>
+  <ResponseField name="catalog_revision" type="integer">已登记的产品、资源类型与操作的修订号</ResponseField>
+  <ResponseField name="policy_revision" type="integer">恒为 0：策略不再带修订号</ResponseField>
+  <ResponseField name="correlation_id" type="string"></ResponseField>
+  <ResponseField name="reason_code" type="string">不允许的原因：`NO_MATCHING_GRANT`（没有任何授予）或 `SCOPE_EXCEEDED`（被边界拦下）。`EXPLICITLY_DENIED`、`CONDITION_NOT_MET`、`ACTION_DISABLED` 与 `ACTION_NOT_EXPOSED` 已不再返回</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "allowed": false,
+    "catalog_revision": 1,
+    "policy_revision": 1,
+    "correlation_id": "5b55d5ef331a6fd455904f7d5f344792",
+    "reason_code": "example"
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `400` | 参数或请求体无效 |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

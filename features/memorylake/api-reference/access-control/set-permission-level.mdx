@@ -9,6 +9,10 @@ PUT /openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}/permission
 
 Sets the permission level a member or access group holds on the resource. Use [List Permission Level Options](/features/memorylake/api-reference/access-control/list-permission-level-options) to see which levels you may set.
 
+<Warning>
+Deprecated. This operation keeps working until a removal date is announced, and its responses carry a `Deprecation` header. Use the operations in [Manage Access to a Resource](/features/memorylake/api-reference/access-control/manage-resource-access) instead; see [Migrating from the Earlier Resource Access Operations](/features/memorylake/api-reference/access-control/migrate-resource-access).
+</Warning>
+
 | `resource_type` | `resource_id` is | Permission |
 |---|---|---|
 | `workspaces` | `workspace_id` | `workspace:assign` on `workspace_id`<br />Also required: `workspace:read` on `workspace_id` |

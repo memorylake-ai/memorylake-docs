@@ -1,0 +1,63 @@
+---
+title: "列出默认安装的应用"
+description: "列出平台为新团队推荐安装的应用及其显示名称"
+---
+
+```
+GET /openapi/platform/v1/me/default-apps
+```
+
+列出平台为新团队推荐安装的应用及其显示名称。创建团队时不会自动安装它们：请把需要的 `app_id` 传入创建团队的 `install_app_ids`。已停用的应用不会列出。所有调用方得到的列表相同。
+
+<Note>
+**所需权限：** 无——团队任一成员的 Key 都可以调用
+</Note>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/me/default-apps' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Default Apps 对象">
+  <ResponseField name="items" type="array">
+  按平台设定的顺序排列；列表为空时为 `[]`
+  <Expandable title="Default App 对象">
+    <ResponseField name="app_id" type="string">应用标识。创建团队时在 `install_app_ids` 中传入。</ResponseField>
+    <ResponseField name="name" type="string">应用的显示名称，语言取自 `Accept-Language`</ResponseField>
+  </Expandable>
+  </ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "app_id": "c7ebed4e3eeb376120cc194c43f9f95e",
+        "name": "Example name"
+      }
+    ]
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

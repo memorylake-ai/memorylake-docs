@@ -1,0 +1,107 @@
+---
+title: "列出审计操作类型"
+description: "可用于筛选审计事件的操作：最近 90 天内本团队出现过的平台操作，以及本团队已安装的应用登记的操作，均附显示名称"
+---
+
+```
+GET /openapi/platform/v1/teams/{team}/audit-actions
+```
+
+可用于筛选审计事件的操作：最近 90 天内本团队出现过的平台操作，以及本团队已安装的应用登记的操作，均附显示名称。
+
+<Note>
+**所需权限：** `log:read_all`（全团队）或 `log:read_self`（仅本人）
+</Note>
+
+### 路径参数
+
+<ParamField path="team" type="string" required>
+API Key 所属团队的 ID
+</ParamField>
+
+### 查询参数
+
+<ParamField query="app_id" type="string">
+只列出该应用的操作
+</ParamField>
+
+<ParamField query="q" type="string">
+只列出键或显示名称包含该内容的操作（不区分大小写）
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/teams/187aa059784269e334b8ac31b00c0c89/audit-actions' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Audit Action Catalog Entry List 对象">
+  <ResponseField name="items" type="array">
+  当前页的条目列表
+  <Expandable title="Audit Action Catalog Entry 对象">
+    <ResponseField name="action" type="string"></ResponseField>
+    <ResponseField name="destructive" type="boolean"></ResponseField>
+    <ResponseField name="source" type="object">
+    <Expandable title="Audit Event Source 对象">
+      <ResponseField name="type" type="string">platform：由平台记录；app：由应用上报。以后可能增加更多取值</ResponseField>
+      <ResponseField name="app_id" type="string">`type` 为 app 时：上报该事件的应用</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="status" type="string">disabled 表示应用不再上报该操作；已有事件保留。可选值：`active`、`disabled`。</ResponseField>
+    <ResponseField name="display_name" type="string">按请求的语言返回。平台操作不返回</ResponseField>
+    <ResponseField name="display_names" type="object">已登记的各语言名称（应用操作）</ResponseField>
+    <ResponseField name="target_types" type="array"></ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="continuation_token" type="string">用于获取下一页的令牌；最后一页不返回</ResponseField>
+  <ResponseField name="total" type="integer">所有分页中符合筛选条件的条目总数；无法获取计数时省略</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "action": "member:change_role",
+        "destructive": false,
+        "source": {
+          "type": "platform",
+          "app_id": "b62ec267613b03ea395bf3ec5b3557a7"
+        },
+        "status": "active",
+        "display_name": "Alice",
+        "display_names": {
+          "key": "example"
+        },
+        "target_types": [
+          "example"
+        ]
+      }
+    ],
+    "continuation_token": "eyJvZmZzZXQiOjIwfQ",
+    "total": 1
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `400` | 参数或请求体无效 |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

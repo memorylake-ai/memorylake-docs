@@ -1,0 +1,86 @@
+---
+title: "停用成员"
+description: "停用成员：收回其对团队的访问并予以保留，恢复成员 可将其恢复"
+---
+
+```
+POST /openapi/memorylake/admin/v1/members/{principal_id}:suspend
+```
+
+停用成员：收回其对团队的访问并予以保留，[恢复成员](/zh/features/memorylake/api-reference/members/restore-member)可将其恢复。其在本团队创建的 API Key 会被暂停。您不能停用自己或所有者，且只能停用级别低于您的成员（403 `MEMBER_NOT_BELOW_CALLER`）。对虚拟成员，仅有 `member:manage_virtual` 即可。该成员已停用时返回 409 `STATE_NOT_READY`，`data.reason` 为 `already_suspended`。
+
+<Note>
+**所需权限：** `member:remove` 或 `member:manage_virtual`
+
+- 该成员不是本团队的虚拟成员时：`member:remove`
+- 该成员级别不低于您（403 `MEMBER_NOT_BELOW_CALLER`）时：仅团队所有者
+</Note>
+
+### 路径参数
+
+<ParamField path="principal_id" type="string" required>
+该成员的 `principal_id`
+</ParamField>
+
+### 请求头
+
+<ParamField header="Idempotency-Key" type="string">
+可选。用相同的值重试会重放第一次的结果
+</ParamField>
+
+### 请求体
+
+<ParamField body="reason" type="string">
+可选。随停用一起保存的备注
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members/dbcf9a3aabee5042775269c9d137a2f8:suspend' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "reason": "example"
+  }'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Member Lifecycle 对象">
+  <ResponseField name="api_key_count" type="integer">本次调用暂停（停用成员）或恢复（恢复成员）的 API Key 数量</ResponseField>
+  <ResponseField name="principal_id" type="string"></ResponseField>
+  <ResponseField name="status" type="string">调用后该成员的状态。可选值：`active`、`suspended`。</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "api_key_count": 1,
+    "principal_id": "3a5300562084ac34db4c3469076f4b11",
+    "status": "active"
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `404` | 资源不存在 |
+| `409` | 请求与当前状态冲突，例如重复或已达上限 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |
+| `503` | 暂时不可用，请稍后重试 |

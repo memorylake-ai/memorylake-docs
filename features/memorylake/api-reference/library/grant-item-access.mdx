@@ -1,13 +1,13 @@
 ---
 title: "Grant Item Access"
-description: "Give a member, a role, an access group or everyone permissions on a Library item"
+description: "Give a member, a primary group, an access group or everyone permissions on a Library item"
 ---
 
 ```
 PUT /openapi/memorylake/api/v1/drives/items/{item_id}/access
 ```
 
-Gives a member, a role, an access group or everyone the permissions in `granted` on a file or folder: packages, single actions, or both. Everything already granted to that subject directly on this item is replaced. Every other subject's access stays as it is, and so does access inherited from the folders above. Granting what is already so changes nothing. To take access away, use [Remove Item Access](/features/memorylake/api-reference/library/remove-item-access).
+Gives a member, a primary group, an access group or everyone the permissions in `granted` on a file or folder: packages, single actions, or both. Everything already granted to that subject directly on this item is replaced. Every other subject's access stays as it is, and so does access inherited from the folders above. Granting what is already so changes nothing. To take access away, use [Remove Item Access](/features/memorylake/api-reference/library/remove-item-access).
 
 The answer is the item's access after the change, as [Get Item Access](/features/memorylake/api-reference/library/get-item-access) returns it. When the change was made but the access could not be read back, the answer is still `200`, with `access_unavailable: true` and no `entries`: get them a few seconds later with Get Item Access. You don't need to send the change again.
 
@@ -28,11 +28,11 @@ ID of the file or folder. Aliases such as `MY_SPACE` are not accepted.
 ### Request Body
 
 <ParamField body="subject" type="object" required>
-Who gets the access: `{"type": "member", "id": "<principal_id>"}`, `{"type": "role", "id": "<key>"}`, `{"type": "access_group", "id": "<group_id>"}` or `{"type": "all"}`. See [Subjects](#subjects).
+Who gets the access: `{"type": "member", "id": "<principal_id>"}`, `{"type": "role", "id": "<group_id>"}`, `{"type": "access_group", "id": "<group_id>"}` or `{"type": "all"}`. See [Subjects](#subjects).
 
 <Expandable title="subject">
-  <ParamField body="type" type="string" required>`member`: one member. `role`: everyone holding a role. `access_group`: everyone in an access group. `all`: everyone on the team.</ParamField>
-  <ParamField body="id" type="string">Required for `member`, `role` and `access_group`; leave it out for `all`. For `member`: the member's `principal_id`. For `role`: the role's `key` (`tenant_owner`, `tenant_admin`, `tenant_member` or `tenant_custom_…`). For `access_group`: the access group's `group_id`.</ParamField>
+  <ParamField body="type" type="string" required>`member`: one member. `role`: everyone in a primary group. `access_group`: everyone in an access group. `all`: everyone on the team.</ParamField>
+  <ParamField body="id" type="string">Required for `member`, `role` and `access_group`; leave it out for `all`. For `member`: the member's `principal_id`. For `role`: the primary group's `group_id` (`tenant_owner`, `tenant_admin`, `tenant_member` or `tenant_custom_…`). For `access_group`: the access group's `group_id`.</ParamField>
 </Expandable>
 </ParamField>
 
@@ -70,17 +70,17 @@ What each action allows is listed under [Item permissions](/features/memorylake/
 
 ### Subjects
 
-Each subject ID is exactly as the team's [members](/features/memorylake/api-reference/members/list-members), [roles](/features/memorylake/api-reference/members/list-roles) and [access groups](/features/memorylake/api-reference/access-control/list-access-groups) lists give it, with nothing added or taken away. Answers write subjects the same way, so look up names in the same lists.
+Each subject ID is exactly as the team's [members](/features/memorylake/api-reference/members/list-members) and [access groups](/features/memorylake/api-reference/access-control/list-access-groups) lists give it, with nothing added or taken away. Answers write subjects the same way, so look up names in the same lists.
 
 | `type` | `id` | Who |
 |---|---|---|
 | `member` | The member's `principal_id` from [List Members](/features/memorylake/api-reference/members/list-members) | One member |
-| `role` | The role's `key` from [List Roles](/features/memorylake/api-reference/members/list-roles): `tenant_owner`, `tenant_admin`, `tenant_member`, or `tenant_custom_…` for a custom role | Everyone with that role |
+| `role` | The primary group's `group_id` from [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with `primary=true`: `tenant_owner`, `tenant_admin`, `tenant_member`, or `tenant_custom_…` for a custom one | Everyone in that primary group |
 | `access_group` | The access group's `group_id` from [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) | The members of that access group |
-| `all` | None: send `{"type": "all"}` without `id` | Everyone on the team: the owner, the administrators, the members, holders of custom roles and [virtual members](/features/memorylake/api-reference/members/create-member) |
+| `all` | None: send `{"type": "all"}` without `id` | Everyone on the team: the owner, the administrators, the members, members of custom primary groups and [virtual members](/features/memorylake/api-reference/members/create-member) |
 
 <Warning>
-The role `tenant_member` covers only those whose role is member: it leaves out the owner, the administrators and holders of custom roles. To grant the whole team, use `{"type": "all"}`.
+The primary group `tenant_member` covers only its own members: it leaves out the owner, the administrators and members of custom primary groups. To grant the whole team, use `{"type": "all"}`.
 </Warning>
 
 ### Response
@@ -102,5 +102,5 @@ In the order they are checked:
 | 403 | `DRIVE_SYSTEM_GRANT_LOCKED` | Access that the system sets |
 | 403 | `DRIVE_ITEM_ACCESS_DENIED` | You don't have `memorylake:drive_item:assign` on the item |
 | 403 | `DRIVE_GRANT_EXCEEDS_OWN_PERMISSIONS` | `granted` gives an action you don't have on the item, or the subject's current access there does. See `capabilities.grantable`. |
-| 400 | `DRIVE_GRANTEE_NOT_MEMBER` | A member, role or access group that is not in the team |
+| 400 | `DRIVE_GRANTEE_NOT_MEMBER` | A member, primary group or access group that is not in the team |
 | 503 | `AUTHORIZATION_UNAVAILABLE` | Access could not be read before the change, or the change could not be written, for now. No `Retry-After` is sent: wait a few seconds and send the same request again. Sending it again gives the same result as sending it once. |

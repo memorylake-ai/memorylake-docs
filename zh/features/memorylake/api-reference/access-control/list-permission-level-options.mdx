@@ -9,6 +9,10 @@ GET /openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}/permission
 
 返回您可以为某个成员或用户组在该资源上设置的权限级别，以及对方当前持有的级别。
 
+<Warning>
+已弃用。在公布停用日期之前该接口照常可用，响应会带 `Deprecation` 头。请改用[按资源管理访问权限](/zh/features/memorylake/api-reference/access-control/manage-resource-access)中的接口，参见[从早先的资源访问接口迁移](/zh/features/memorylake/api-reference/access-control/migrate-resource-access)。
+</Warning>
+
 | `resource_type` | `resource_id` 取值 | 所需权限 |
 |---|---|---|
 | `workspaces` | `workspace_id` | `workspace:assign`（作用于 `workspace_id`）<br />同时需要：`workspace:read`（作用于 `workspace_id`） |

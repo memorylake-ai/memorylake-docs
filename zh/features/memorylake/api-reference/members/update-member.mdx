@@ -1,21 +1,21 @@
 ---
 title: "更新成员"
-description: "更改成员的角色和/或成员级用量上限"
+description: "更改成员的角色和 / 或单成员用量上限"
 ---
 
 ```
 PATCH /openapi/memorylake/admin/v1/members/{principal_id}
 ```
 
-更改成员的角色和/或成员级用量上限。仅更改您发送的字段；不接受 `null`。此处不可分配所有者角色，也不可更改所有者本人的角色和您自己的角色——如需把团队交给另一名成员，请使用[转让所有权](/zh/features/memorylake/api-reference/team/transfer-ownership)。您只能更改级别低于您的成员：管理员不能更改另一名管理员，除所有者外任何人都不能更改管理员（403 `MEMBER_NOT_BELOW_CALLER`）——角色与用量上限都是如此。管理员级角色（见 GET /roles 的 `admin_grant_only`）只能由所有者授予（403 `ROLE_REQUIRES_OWNER`），且永远不能授予虚拟成员（400 `ROLE_NOT_FOR_VIRTUAL_MEMBER`）。控制台遵循相同规则。
+更改成员的角色和 / 或单成员用量上限。只更改您发送的字段；`null` 会被拒绝。此处不能指派所有者角色，也不能更改所有者自己的角色和您自己的角色——如需把团队交给其他成员，请使用[转让所有权](/zh/features/memorylake/api-reference/team/transfer-ownership)。您只能更改级别低于您的成员：管理员不能更改其他管理员，只有所有者能更改管理员（403 `MEMBER_NOT_BELOW_CALLER`）——角色与用量上限都是如此。管理员级别的角色（用 `primary=true` 调用[列出用户组](/zh/features/memorylake/api-reference/access-control/list-access-groups)时标记为 `admin_grant_only` 的主组）只能由所有者授予（403 `ROLE_REQUIRES_OWNER`），且不能授予虚拟成员（400 `ROLE_NOT_FOR_VIRTUAL_MEMBER`）。已停用成员的角色也可以更改，在其恢复后生效。更改角色会向该成员发送通知。发送 `version`（您读到的 `role_version`）可确保仅在此后无人改过角色时才更改（否则返回 409 `ROLE_VERSION_CONFLICT`）。控制台适用同样的规则。
 
 <Note>
 **所需权限：** 取决于您发送的内容：
 
 - 发送了 `role` 时：`member:change_role`
 - 发送了 `max_tokens` 时：`member:set_quota`
-- 所分配的角色属于管理员级：`tenant_admin`，或持有任一仅限管理员的团队操作的自定义角色时：仅团队所有者
-- 该成员级别不低于您：所有者、管理员，或持有管理员级自定义角色的成员（403 `MEMBER_NOT_BELOW_CALLER`）——角色与 `max_tokens` 都是如此时：仅团队所有者
+- 所分配的角色属于管理员级：`tenant_admin`，或持有任一仅限管理员的团队操作的自定义主组时：仅团队所有者
+- 该成员级别不低于您：所有者、管理员，或持有管理员级自定义主组的成员（403 `MEMBER_NOT_BELOW_CALLER`）——角色与 `max_tokens` 都是如此时：仅团队所有者
 </Note>
 
 ### 路径参数
@@ -37,7 +37,11 @@ PATCH /openapi/memorylake/admin/v1/members/{principal_id}
 </ParamField>
 
 <ParamField body="role" type="string">
-新角色：`tenant_admin`、`tenant_member` 或本团队的自定义角色键。此处不能指定所有者角色。
+新角色：`tenant_admin`、`tenant_member` 或本团队某个自定义主组的 `group_id`。此处不能指定所有者角色。
+</ParamField>
+
+<ParamField body="version" type="string">
+可选，仅与 `role` 一起使用：您上次读到的该成员 `role_version`。不再一致时不做任何更改，返回 409 `ROLE_VERSION_CONFLICT`，其 `data` 给出当前的 `role_version` 与 `current_role`，已知时还给出由谁、何时更改（`changed_by`、`changed_at`）。省略则无论当前是什么角色都更改。
 </ParamField>
 
 <RequestExample>
@@ -48,7 +52,8 @@ curl -X PATCH 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members/dbc
   -H 'Content-Type: application/json' \
   -d '{
     "max_tokens": 1200000,
-    "role": "tenant_member"
+    "role": "tenant_member",
+    "version": "example"
   }'
 ```
 </RequestExample>

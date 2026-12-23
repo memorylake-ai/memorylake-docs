@@ -1,6 +1,7 @@
 ---
 title: "获取用量"
 description: "返回当前额度快照以及所请求周期内的用量（最多 92 天）"
+hideFooterPagination: true
 ---
 
 ```
@@ -18,7 +19,7 @@ GET /openapi/memorylake/admin/v1/usage
 ### 查询参数
 
 <ParamField query="start_date" type="string">
-要包含的第一天，YYYY-MM-DD，按 `period.timezone` 所示时区计算。默认为 `end_date` 前六天。
+包含的第一天，YYYY-MM-DD，按 `period.timezone` 所述时区。默认为 `end_date` 之前 `days - 1` 天（未给 `days` 时为之前 6 天）。
 </ParamField>
 
 <ParamField query="end_date" type="string">
@@ -31,6 +32,18 @@ GET /openapi/memorylake/admin/v1/usage
 
 <ParamField query="group_by" type="array">
 可重复。`by_model` 始终针对该周期返回；`member` 会额外返回 `by_member`（需要 `usage:view_all`）。当 `bucket_width=1d` 时，每个桶也携带此处列出的明细。
+</ParamField>
+
+<ParamField query="kind" type="string">
+设为 `model_call` 时只统计模型调用：应用计量项（文件处理、记忆写入等）不计入响应中的任何数字——`totals`、`by_model`、`by_member` 与 `buckets`。设为 `app_meter` 则相反：只统计应用计量项。省略则全部统计。
+</ParamField>
+
+<ParamField query="days" type="integer">
+未给 `start_date` 时时段的天数，含 `end_date`。默认为 7。给了 `start_date` 时忽略。（1–92）
+</ParamField>
+
+<ParamField query="member_limit" type="integer">
+`group_by=member` 时，`by_member` 只保留用量最大的 N 个成员。没有成员的用量（`principal_id` 为空）不占名额、照常保留。0 或省略则保留全部。按时间桶的拆分不截断。（0–1000）
 </ParamField>
 
 <RequestExample>
@@ -48,8 +61,10 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
   该期间内按模型的明细
   <Expandable title="Usage By Model 对象">
     <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
-    <ResponseField name="model" type="string">模型名称，或平台计量操作的名称（`files_process`、`memory_input`、`retrieval_call`、`search_call`）</ResponseField>
+    <ResponseField name="model" type="string">模型名称，或应用计量项的名称（例如 `files_process`、`memory_input`、`retrieval_call`、`search_call`）</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+    <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
     <ResponseField name="requests" type="integer">请求数</ResponseField>
     <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
   </Expandable>
@@ -74,7 +89,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
   该时间段内的累计消耗
   <Expandable title="Usage Totals 对象">
     <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+    <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
     <ResponseField name="requests" type="integer">请求数</ResponseField>
     <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens——与 `quota.available_tokens` 单位相同。也包括平台操作，这些操作不含 prompt/completion tokens。</ResponseField>
   </Expandable>
@@ -85,7 +102,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
     <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
     <ResponseField name="date" type="string">日期，格式为 `YYYY-MM-DD`，按 `period.timezone` 计算</ResponseField>
     <ResponseField name="end_time" type="integer">时间桶结束时间，Unix 秒级时间戳（不含）</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+    <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
     <ResponseField name="requests" type="integer">请求数</ResponseField>
     <ResponseField name="start_time" type="integer">时间桶开始时间，Unix 秒级时间戳（含）</ResponseField>
     <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
@@ -94,18 +113,24 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
     <Expandable title="Usage By Member 对象">
       <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
       <ResponseField name="display_name" type="string">成员的显示名称。未设置时，所有者和管理员获得该成员的用户名；其他人获得空字符串</ResponseField>
+      <ResponseField name="left" type="boolean">该主体如今不是本团队的活跃成员（已离开、被移出或已停用）时为 `true`。其在时段内的用量照常计入。没有成员的用量（`principal_id` 为空）恒为 `false`</ResponseField>
+      <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
       <ResponseField name="principal_id" type="string">成员的标识符（`principal_id`）。对于 2026-05-21 之前的用量，API Key 的用量记录在该 Key 自身的身份下，并显示为单独的条目</ResponseField>
       <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+      <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
       <ResponseField name="requests" type="integer">请求数</ResponseField>
       <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+      <ResponseField name="member_type" type="string">含义同 `member_type`。主体不是用户时不返回（2026-05-21 之前以 API Key 自身身份记录的用量，或没有成员的用量）可选值：`human`、`virtual`。</ResponseField>
     </Expandable>
     </ResponseField>
     <ResponseField name="by_model" type="array">
     当 `group_by` 包含 `model` 时返回：当天按模型的明细
     <Expandable title="Usage By Model 对象">
       <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
-      <ResponseField name="model" type="string">模型名称，或平台计量操作的名称（`files_process`、`memory_input`、`retrieval_call`、`search_call`）</ResponseField>
+      <ResponseField name="model" type="string">模型名称，或应用计量项的名称（例如 `files_process`、`memory_input`、`retrieval_call`、`search_call`）</ResponseField>
+      <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
       <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+      <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
       <ResponseField name="requests" type="integer">请求数</ResponseField>
       <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
     </Expandable>
@@ -117,10 +142,14 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
   <Expandable title="Usage By Member 对象">
     <ResponseField name="completion_tokens" type="integer">生成的补全 tokens</ResponseField>
     <ResponseField name="display_name" type="string">成员的显示名称。未设置时，所有者和管理员获得该成员的用户名；其他人获得空字符串</ResponseField>
+    <ResponseField name="left" type="boolean">该主体如今不是本团队的活跃成员（已离开、被移出或已停用）时为 `true`。其在时段内的用量照常计入。没有成员的用量（`principal_id` 为空）恒为 `false`</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">属于模型调用的请求数：不含应用计量项（文件处理、记忆写入等）的请求。等于 `kind=model_call` 时的 `requests`，`kind=app_meter` 时为 0</ResponseField>
     <ResponseField name="principal_id" type="string">成员的标识符（`principal_id`）。对于 2026-05-21 之前的用量，API Key 的用量记录在该 Key 自身的身份下，并显示为单独的条目</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">消耗的 Prompt tokens</ResponseField>
+    <ResponseField name="quota" type="integer">以内部额度单位计的消耗（`used_tokens` 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
     <ResponseField name="requests" type="integer">请求数</ResponseField>
     <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+    <ResponseField name="member_type" type="string">含义同 `member_type`。主体不是用户时不返回（2026-05-21 之前以 API Key 自身身份记录的用量，或没有成员的用量）可选值：`human`、`virtual`。</ResponseField>
   </Expandable>
   </ResponseField>
 </Expandable>
@@ -136,7 +165,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
       {
         "completion_tokens": 1200000,
         "model": "example",
+        "model_call_requests": 1,
         "prompt_tokens": 1200000,
+        "quota": 1,
         "requests": 1,
         "used_tokens": 1200000
       }
@@ -153,7 +184,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
     "scope": "team",
     "totals": {
       "completion_tokens": 1200000,
+      "model_call_requests": 1,
       "prompt_tokens": 1200000,
+      "quota": 1,
       "requests": 1,
       "used_tokens": 1200000
     },
@@ -162,7 +195,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
         "completion_tokens": 1200000,
         "date": "example",
         "end_time": 1760000000,
+        "model_call_requests": 1,
         "prompt_tokens": 1200000,
+        "quota": 1,
         "requests": 1,
         "start_time": 1760000000,
         "used_tokens": 1200000,
@@ -170,17 +205,23 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
           {
             "completion_tokens": 1200000,
             "display_name": "Alice",
+            "left": false,
+            "model_call_requests": 1,
             "principal_id": "7eccf77fb75500eaacca3ce819c381f0",
             "prompt_tokens": 1200000,
+            "quota": 1,
             "requests": 1,
-            "used_tokens": 1200000
+            "used_tokens": 1200000,
+            "member_type": "human"
           }
         ],
         "by_model": [
           {
             "completion_tokens": 1200000,
             "model": "example",
+            "model_call_requests": 1,
             "prompt_tokens": 1200000,
+            "quota": 1,
             "requests": 1,
             "used_tokens": 1200000
           }
@@ -191,10 +232,14 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
       {
         "completion_tokens": 1200000,
         "display_name": "Alice",
+        "left": false,
+        "model_call_requests": 1,
         "principal_id": "7eccf77fb75500eaacca3ce819c381f0",
         "prompt_tokens": 1200000,
+        "quota": 1,
         "requests": 1,
-        "used_tokens": 1200000
+        "used_tokens": 1200000,
+        "member_type": "human"
       }
     ]
   }

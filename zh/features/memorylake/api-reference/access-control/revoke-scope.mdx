@@ -1,6 +1,7 @@
 ---
 title: "撤销访问权限"
 description: "把资源移出受限的访问范围"
+hideFooterPagination: true
 ---
 
 ```
@@ -8,6 +9,10 @@ DELETE /openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}/scope-g
 ```
 
 把该资源移出某个成员或用户组的访问范围，即撤销[授予访问权限](/zh/features/memorylake/api-reference/access-control/grant-scope)。
+
+<Warning>
+已弃用。在公布停用日期之前该接口照常可用，响应会带 `Deprecation` 头。请改用[按资源管理访问权限](/zh/features/memorylake/api-reference/access-control/manage-resource-access)中的接口，参见[从早先的资源访问接口迁移](/zh/features/memorylake/api-reference/access-control/migrate-resource-access)。
+</Warning>
 
 | `resource_type` | `resource_id` 取值 | 所需权限 |
 |---|---|---|

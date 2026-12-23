@@ -1,0 +1,188 @@
+---
+title: "Get Audit Event"
+description: "One audit event, with what changed (filtered by what you may see)"
+---
+
+```
+GET /openapi/platform/v1/teams/{team}/audit-events/{audit_event_id}
+```
+
+One audit event, with what changed (filtered by what you may see). An event of another team, or — for a caller holding only log:read_self — someone else's, answers 404.
+
+<Note>
+**Permission required:** `log:read_all` (whole team) or `log:read_self` (your own only)
+</Note>
+
+### Path Parameters
+
+<ParamField path="team" type="string" required>
+ID of the team the API key belongs to
+</ParamField>
+
+<ParamField path="audit_event_id" type="string" required>
+Audit event id (aud_…)
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/teams/187aa059784269e334b8ac31b00c0c89/audit-events/b908efb87354d8e090a6311465104e36' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Team Audit Event Detail object">
+  <ResponseField name="action" type="string">Platform actions are resource:verb (member:change_role); app actions are &lt;product&gt;.&lt;resource&gt;.&lt;verb&gt;</ResponseField>
+  <ResponseField name="actor" type="object">
+  <Expandable title="Audit Event Actor object">
+    <ResponseField name="type" type="string">user: a person; api_key: a request made with an API key (the key acts as its owner, named by `principal_id`); app: an app; platform: platform staff; system: the platform on its own. `cli` does not occur in a team's audit events. More values may be added</ResponseField>
+    <ResponseField name="api_key_id" type="string">For api_key: the key</ResponseField>
+    <ResponseField name="app_id" type="string">For app: the app</ResponseField>
+    <ResponseField name="display_name" type="string">That person's display name</ResponseField>
+    <ResponseField name="on_behalf_of" type="object">
+    For app: the person the app says did it, when the app named one
+    <Expandable title="Audit Event On Behalf Of object">
+      <ResponseField name="principal_id" type="string">The person the app says did it</ResponseField>
+      <ResponseField name="display_name" type="string">That person's display name</ResponseField>
+      <ResponseField name="status" type="string">Whether they were a member of the team when it was reported. One of: `member`, `not_member`.</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="principal_id" type="string">user: who; api_key: the key's owner</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="category" type="string">management: a change people, keys or apps made; system: recorded by the platform on its own. More values may be added</ResponseField>
+  <ResponseField name="id" type="string">Audit event id</ResponseField>
+  <ResponseField name="occurred_at" type="integer">When it happened, Unix seconds</ResponseField>
+  <ResponseField name="occurred_at_ms" type="integer">Same moment, Unix milliseconds</ResponseField>
+  <ResponseField name="received_at" type="integer">When the platform recorded it, Unix seconds</ResponseField>
+  <ResponseField name="received_at_ms" type="integer">Same moment, Unix milliseconds</ResponseField>
+  <ResponseField name="related_count" type="integer">How many other audit events of this team share its request id</ResponseField>
+  <ResponseField name="result" type="string">Outcome. More values may be added. One of: `succeeded`, `failed`, `partial`.</ResponseField>
+  <ResponseField name="schema_version" type="string">Version of this shape; only grows by added fields</ResponseField>
+  <ResponseField name="source" type="object">
+  <Expandable title="Audit Event Source object">
+    <ResponseField name="type" type="string">platform: written by the platform itself; app: reported by an app. More values may be added</ResponseField>
+    <ResponseField name="app_id" type="string">For type app: the app that reported it</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="targets" type="array">
+  What it was done to; empty when nothing
+  <Expandable title="Audit Event Target object">
+    <ResponseField name="id" type="string">Target id</ResponseField>
+    <ResponseField name="label" type="string">Human-readable label as it was at the time; for a member, their current display name. Email addresses are shown only to readers allowed to see them</ResponseField>
+    <ResponseField name="type" type="string">Kind of target</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="team_id" type="string">The team</ResponseField>
+  <ResponseField name="changes" type="object">
+  What changed. Only when you get a single event, filtered by your permissions
+  <Expandable title="Audit Event Changes object">
+    <ResponseField name="after" type="object">Values after the change (changed fields only)</ResponseField>
+    <ResponseField name="before" type="object">Values before the change (changed fields only)</ResponseField>
+    <ResponseField name="changed_fields" type="array">Fields that changed</ResponseField>
+    <ResponseField name="details" type="object">For changes to roles, groups and limits: the change, worded as names rather than internal ids</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="context" type="object">
+  <Expandable title="Audit Event Context object">
+    <ResponseField name="credential" type="object">
+    The credential the change was made with, when recorded
+    <Expandable title="Audit Event Credential object">
+      <ResponseField name="type" type="string">Kind of credential. More values may be added. One of: `api_key`, `app_credential`, `cli`.</ResponseField>
+      <ResponseField name="id" type="string">The credential's id; never any secret</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="ip" type="string">Client IP address, when recorded</ResponseField>
+    <ResponseField name="request_id" type="string">Request id; for app-reported events, the app's own</ResponseField>
+    <ResponseField name="trace_id" type="string">W3C trace id (32 lowercase hex); the console shows it as the request number</ResponseField>
+    <ResponseField name="user_agent" type="string">Client user agent, when recorded</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="metadata" type="object">For app-reported events: the app's own key-value detail</ResponseField>
+  <ResponseField name="reason" type="string">Why it failed or partly failed, when recorded (a reason code)</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "action": "member:change_role",
+    "actor": {
+      "type": "user",
+      "api_key_id": "e58c3f755038db653433c6b61776e872",
+      "app_id": "740fcc7c1198a2ffd533091ace52be85",
+      "display_name": "Alice",
+      "on_behalf_of": {
+        "principal_id": "d595d1606f97f9bfbca8e52bc50a7f57",
+        "display_name": "Alice",
+        "status": "member"
+      },
+      "principal_id": "9e0ef2f6c27a5f82a912f053e8971545"
+    },
+    "category": "management",
+    "id": "a169ca98670c74c1570b81e73eb24933",
+    "occurred_at": 1760000000,
+    "occurred_at_ms": 1760000000000,
+    "received_at": 1760000000,
+    "received_at_ms": 1760000000000,
+    "related_count": 1,
+    "result": "succeeded",
+    "schema_version": "example",
+    "source": {
+      "type": "platform",
+      "app_id": "b62ec267613b03ea395bf3ec5b3557a7"
+    },
+    "targets": [
+      {
+        "id": "2375b7036c5ee2c4b6004c3b00617194",
+        "label": "Alice",
+        "type": "member"
+      }
+    ],
+    "team_id": "06c4f1694edbcfbb41acf434afd045eb",
+    "changes": {
+      "after": "example",
+      "before": "example",
+      "changed_fields": [
+        "example"
+      ],
+      "details": {
+        "key": "example"
+      }
+    },
+    "context": {
+      "credential": {
+        "type": "api_key",
+        "id": "ae10567c3e261f7d78552c34c7a159ad"
+      },
+      "ip": "203.0.113.7",
+      "request_id": "3555ab1c210e20402c62b493229a3d9d",
+      "trace_id": "f86ff54d2254b836c37757482b2e32f2",
+      "user_agent": "my-app/1.0"
+    },
+    "metadata": {
+      "key": "example"
+    },
+    "reason": "example"
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `404` | The resource does not exist |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |

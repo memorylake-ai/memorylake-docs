@@ -1,0 +1,92 @@
+---
+title: "List Audit Actors"
+description: "The members who appear as actors in the team's audit events in a time window, for an actor filter"
+---
+
+```
+GET /openapi/platform/v1/teams/{team}/audit-actors
+```
+
+The members who appear as actors in the team's audit events in a time window, for an actor filter. A caller holding only log:read_self gets only themselves.
+
+<Note>
+**Permission required:** `log:read_all` (whole team) or `log:read_self` (your own only)
+</Note>
+
+### Path Parameters
+
+<ParamField path="team" type="string" required>
+ID of the team the API key belongs to
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="page_size" type="integer" default="20">
+(1–100)
+</ParamField>
+
+<ParamField query="continuation_token" type="string">
+</ParamField>
+
+<ParamField query="start_time" type="integer">
+Unix seconds (inclusive). Defaults to 7 days before end_time.
+</ParamField>
+
+<ParamField query="end_time" type="integer">
+Unix seconds (exclusive). Defaults to now. At most 92 days.
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/teams/187aa059784269e334b8ac31b00c0c89/audit-actors' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Audit Actor Entry List object">
+  <ResponseField name="items" type="array">
+  List of items in the current page
+  <Expandable title="Audit Actor Entry object">
+    <ResponseField name="principal_id" type="string"></ResponseField>
+    <ResponseField name="display_name" type="string"></ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="continuation_token" type="string">Token to fetch the next page; absent on the last page</ResponseField>
+  <ResponseField name="total" type="integer">Total number of items matching the filter across all pages; omitted when the count is unavailable</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "principal_id": "741138beac95b4657a04baac5661fe9c",
+        "display_name": "Alice"
+      }
+    ],
+    "continuation_token": "eyJvZmZzZXQiOjIwfQ",
+    "total": 1
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | A parameter or the body is invalid |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |

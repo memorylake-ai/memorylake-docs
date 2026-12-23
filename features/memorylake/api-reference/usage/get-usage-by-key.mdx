@@ -1,0 +1,137 @@
+---
+title: "Get Usage by API Key"
+description: "Breaks one product's consumption over the last days (today included, up to now) down by where it came from: the API keys with the most consumption, the remaining keys together, the web console, and consumption whose source was not recorded"
+---
+
+```
+GET /openapi/memorylake/admin/v1/usage/by-key
+```
+
+Breaks one product's consumption over the last days (today included, up to now) down by where it came from: the API keys with the most consumption, the remaining keys together, the web console, and consumption whose source was not recorded. Same scope rule as [Get Usage](/features/memorylake/api-reference/usage/get-usage): the team with usage:view_all, otherwise the caller's own usage. When this deployment cannot tell sources apart, tracked is false and nothing else is returned.
+
+<Note>
+**Permission required:** `usage:view_all` (whole team) or `usage:view_self` (your own only)
+</Note>
+
+### Query Parameters
+
+<ParamField query="product" type="string" required>
+Which product's consumption to break down: memorylake (memory and file operations) or router (model calls through the model gateway).
+</ParamField>
+
+<ParamField query="days" type="integer">
+Length of the period in days, today included (up to now), cut in the usage timezone (Asia/Shanghai). Defaults to 7. (1–92)
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/by-key?product=example' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Usage By Key object">
+  <ResponseField name="scope" type="string">Whose consumption the figures cover: team (caller holds usage:view_all) or self (only usage:view_self — the caller's own usage, including their API keys; API key usage before 2026-05-21 was recorded under the key itself and is not part of the self figures)</ResponseField>
+  <ResponseField name="tracked" type="boolean">False when this deployment cannot tell sources apart (request tracing is off); every other field is then omitted</ResponseField>
+  <ResponseField name="days" type="integer">The period's length in days, today included</ResponseField>
+  <ResponseField name="keys" type="array">
+  The keys with the most consumption, largest first, at most 10
+  <Expandable title="Usage By Key Entry object">
+    <ResponseField name="key_id" type="integer">The key's id (`id`)</ResponseField>
+    <ResponseField name="requests" type="integer">Number of requests</ResponseField>
+    <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+    <ResponseField name="deleted" type="boolean">True when the key has been deleted</ResponseField>
+    <ResponseField name="name" type="string">The key's name; omitted when it can no longer be found</ResponseField>
+    <ResponseField name="state" type="string">The key's current state as [List API Keys](/features/memorylake/api-reference/api-keys/list-api-keys) reports it; omitted for a deleted key</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="others" type="object">
+  The keys not listed in keys, together
+  <Expandable title="Usage Source Totals object">
+    <ResponseField name="requests" type="integer">Number of requests</ResponseField>
+    <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="others_count" type="integer">How many more keys had consumption in the period (summed up in others)</ResponseField>
+  <ResponseField name="product" type="string">The product asked for. One of: `memorylake`, `router`.</ResponseField>
+  <ResponseField name="total" type="object">
+  All of the product's consumption in the period: keys, others, web and unrecorded together
+  <Expandable title="Usage Source Totals object">
+    <ResponseField name="requests" type="integer">Number of requests</ResponseField>
+    <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="unrecorded" type="object">
+  Consumption whose source was not recorded (older records among them)
+  <Expandable title="Usage Source Totals object">
+    <ResponseField name="requests" type="integer">Number of requests</ResponseField>
+    <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="web" type="object">
+  Consumption from the web console
+  <Expandable title="Usage Source Totals object">
+    <ResponseField name="requests" type="integer">Number of requests</ResponseField>
+    <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+  </Expandable>
+  </ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "scope": "team",
+    "tracked": false,
+    "days": 1,
+    "keys": [
+      {
+        "key_id": 1,
+        "requests": 1,
+        "used_tokens": 1200000,
+        "deleted": false,
+        "name": "Example name",
+        "state": "example"
+      }
+    ],
+    "others": {
+      "requests": 1,
+      "used_tokens": 1200000
+    },
+    "others_count": 1,
+    "product": "memorylake",
+    "total": {
+      "requests": 1,
+      "used_tokens": 1200000
+    },
+    "unrecorded": {
+      "requests": 1,
+      "used_tokens": 1200000
+    },
+    "web": {
+      "requests": 1,
+      "used_tokens": 1200000
+    }
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | A parameter or the body is invalid |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |

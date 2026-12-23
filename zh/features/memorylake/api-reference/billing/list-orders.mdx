@@ -23,12 +23,32 @@ GET /openapi/memorylake/admin/v1/billing/orders
 仅返回此状态的订单。可选值：`pending`、`succeeded`、`failed`、`closed`、`refunded`、`disputed`。
 </ParamField>
 
+<ParamField query="order_id" type="string">
+仅返回该编号的订单（精确匹配）
+</ParamField>
+
+<ParamField query="start_time" type="integer">
+仅返回在此时间及之后创建的订单，Unix 秒级时间戳
+</ParamField>
+
+<ParamField query="end_time" type="integer">
+仅返回在此时间及之前创建的订单，Unix 秒级时间戳
+</ParamField>
+
+<ParamField query="sort" type="string" default="-created_at">
+最新在前（默认）或最早在前。可选值：`-created_at`、`created_at`。
+</ParamField>
+
 <ParamField query="page_size" type="integer" default="20">
 每页条数（1–100）
 </ParamField>
 
 <ParamField query="continuation_token" type="string">
 上一页返回的令牌
+</ParamField>
+
+<ParamField query="page" type="integer">
+从 1 开始的页码，供按页码翻页的调用方替代 `continuation_token` 使用（响应中的 `total` 给出总页数）。二者只能传其一，不能同时传；都不传时返回第一页。与令牌一样按偏移量分页：翻页期间新建或删除的行可能导致某行出现两次或不出现。（1–1000000）
 </ParamField>
 
 <RequestExample>
@@ -41,7 +61,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/order
 ### 响应
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Billing Order 对象">
+<Expandable title="Billing Order List 对象">
   <ResponseField name="items" type="array">
   当前页的条目列表
   <Expandable title="Billing Order 对象">
@@ -53,9 +73,33 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/order
     </Expandable>
     </ResponseField>
     <ResponseField name="created_at" type="integer">Unix 秒级时间戳</ResponseField>
+    <ResponseField name="credit_amount" type="object">
+    所购额度的面值，以美元计（折扣与手续费之前）；`amount` 为实付金额
+    <Expandable title="Money 对象">
+      <ResponseField name="amount" type="integer">以该币种最小单位计的金额（`usd` 为美分）</ResponseField>
+      <ResponseField name="currency" type="string">小写的 ISO 4217 货币代码</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="discount" type="object">
+    原价减去实付金额，以订单币种计；手续费超过折扣时为负数
+    <Expandable title="Money 对象">
+      <ResponseField name="amount" type="integer">以该币种最小单位计的金额（`usd` 为美分）</ResponseField>
+      <ResponseField name="currency" type="string">小写的 ISO 4217 货币代码</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="fee" type="object">
+    另外收取的支付手续费，以美元计
+    <Expandable title="Money 对象">
+      <ResponseField name="amount" type="integer">以该币种最小单位计的金额（`usd` 为美分）</ResponseField>
+      <ResponseField name="currency" type="string">小写的 ISO 4217 货币代码</ResponseField>
+    </Expandable>
+    </ResponseField>
     <ResponseField name="invoice_id" type="string">发票（GET /billing/invoices/\{invoice_id\}）；未开具时为 null</ResponseField>
+    <ResponseField name="invoice_url" type="string">支付服务商为该订单托管的发票页面；没有时为 `null`</ResponseField>
     <ResponseField name="order_id" type="string">订单号（收据上显示的交易号）</ResponseField>
+    <ResponseField name="quota" type="integer">该订单增加的额度，以内部额度单位计（`tokens_granted` 为对应的 tokens）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
     <ResponseField name="receipt_url" type="string">支付服务商的收据页面；没有时为 null</ResponseField>
+    <ResponseField name="resource" type="string">该对象在权限服务中的完整标识 `<product>:<type>:<team>:<id>`。检查权限时原样作为 `resource` 传入，不要自己拼</ResponseField>
     <ResponseField name="status" type="string">付款状态；`closed` = 付款前已放弃。可选值：`pending`、`succeeded`、`failed`、`closed`、`refunded`、`disputed`。</ResponseField>
     <ResponseField name="tokens_granted" type="integer">订单支付后计入余额的 tokens（订阅付款为 0——其 tokens 以订阅发放的形式到账）</ResponseField>
     <ResponseField name="type" type="string">`onetime` 表示购买额度；`auto_topup` 表示自动充值扣款；`subscription` 表示订阅付款</ResponseField>
@@ -87,9 +131,24 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/order
           "currency": "usd"
         },
         "created_at": 1760000000,
+        "credit_amount": {
+          "amount": 1999,
+          "currency": "usd"
+        },
+        "discount": {
+          "amount": 1999,
+          "currency": "usd"
+        },
+        "fee": {
+          "amount": 1999,
+          "currency": "usd"
+        },
         "invoice_id": "8ed8f98873f8216d20a57a529c68b80f",
+        "invoice_url": "https://example.com/invoice",
         "order_id": "15180b2f335b821ab2d276984445fd81",
+        "quota": 1,
         "receipt_url": "https://example.com/receipt",
+        "resource": "example",
         "status": "pending",
         "tokens_granted": 1200000,
         "type": "onetime",

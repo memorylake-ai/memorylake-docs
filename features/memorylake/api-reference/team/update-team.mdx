@@ -45,8 +45,9 @@ curl -X PATCH 'https://app.memorylake.ai/openapi/memorylake/admin/v1/team' \
   <ResponseField name="id" type="string">Stable identifier of this team</ResponseField>
   <ResponseField name="name" type="string">Display name</ResponseField>
   <ResponseField name="owner_principal_id" type="string">principal_id of the team owner (see the members list)</ResponseField>
-  <ResponseField name="type" type="string">personal = single-user space, org = team with members</ResponseField>
-  <ResponseField name="caller_role" type="string">The calling key's role in this team: tenant_owner | tenant_admin | tenant_member | &lt;custom role&gt;</ResponseField>
+  <ResponseField name="resource" type="string">Full identifier of this object in the permission service, &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;. Pass it unchanged as resource to the access check; do not build it yourself</ResponseField>
+  <ResponseField name="type" type="string">personal = single-user space, team = team with members</ResponseField>
+  <ResponseField name="caller_role" type="string">The calling key's role in this team: tenant_owner | tenant_admin | tenant_member | &lt;custom primary group&gt;</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -60,7 +61,8 @@ curl -X PATCH 'https://app.memorylake.ai/openapi/memorylake/admin/v1/team' \
     "id": "7d9e7032509bd2d43c2eeec93bae86a2",
     "name": "Example name",
     "owner_principal_id": "284c4662589661476271ee7c94015dec",
-    "type": "personal",
+    "resource": "example",
+    "type": "team",
     "caller_role": "tenant_member"
   }
 }

@@ -475,6 +475,7 @@
                       "features/memorylake/api-reference/team/get-team",
                       "features/memorylake/api-reference/team/update-team",
                       "features/memorylake/api-reference/team/create-team",
+                      "features/memorylake/api-reference/apps/list-default-apps",
                       "features/memorylake/api-reference/team/transfer-ownership",
                       "features/memorylake/api-reference/team/delete-team"
                     ]
@@ -487,7 +488,8 @@
                       "features/memorylake/api-reference/members/create-member",
                       "features/memorylake/api-reference/members/update-member",
                       "features/memorylake/api-reference/members/remove-member",
-                      "features/memorylake/api-reference/members/list-roles",
+                      "features/memorylake/api-reference/members/suspend-member",
+                      "features/memorylake/api-reference/members/restore-member",
                       "features/memorylake/api-reference/members/get-member-access-scope",
                       "features/memorylake/api-reference/members/set-member-access-scope",
                       "features/memorylake/api-reference/members/get-member-effective-permissions"
@@ -499,7 +501,8 @@
                       "features/memorylake/api-reference/invitations/list-invitations",
                       "features/memorylake/api-reference/invitations/create-invitation",
                       "features/memorylake/api-reference/invitations/get-invitation",
-                      "features/memorylake/api-reference/invitations/revoke-invitation"
+                      "features/memorylake/api-reference/invitations/revoke-invitation",
+                      "features/memorylake/api-reference/invitations/resend-invitation"
                     ]
                   },
                   {
@@ -510,7 +513,10 @@
                       "features/memorylake/api-reference/api-keys/get-api-key",
                       "features/memorylake/api-reference/api-keys/update-api-key",
                       "features/memorylake/api-reference/api-keys/rotate-api-key",
-                      "features/memorylake/api-reference/api-keys/revoke-api-key"
+                      "features/memorylake/api-reference/api-keys/revoke-api-key",
+                      "features/memorylake/api-reference/api-keys/revoke-previous-api-key",
+                      "features/memorylake/api-reference/api-keys/list-api-key-transfer-candidates",
+                      "features/memorylake/api-reference/api-keys/transfer-api-key"
                     ]
                   },
                   {
@@ -542,19 +548,13 @@
                     "group": "Access Control",
                     "pages": [
                       "features/memorylake/api-reference/access-control/overview",
+                      "features/memorylake/api-reference/access-control/manage-resource-access",
+                      "features/memorylake/api-reference/access-control/manage-access-scope",
+                      "features/memorylake/api-reference/access-control/migrate-resource-access",
                       "features/memorylake/api-reference/access-control/get-permission-catalog",
                       "features/memorylake/api-reference/access-control/list-my-permissions",
-                      {
-                        "group": "Roles",
-                        "pages": [
-                          "features/memorylake/api-reference/access-control/get-role",
-                          "features/memorylake/api-reference/access-control/create-role",
-                          "features/memorylake/api-reference/access-control/update-role",
-                          "features/memorylake/api-reference/access-control/delete-role",
-                          "features/memorylake/api-reference/access-control/get-role-access-scope",
-                          "features/memorylake/api-reference/access-control/set-role-access-scope"
-                        ]
-                      },
+                      "features/memorylake/api-reference/access-control/check-access",
+                      "features/memorylake/api-reference/access-control/batch-check-access",
                       {
                         "group": "Permission Rules",
                         "pages": [
@@ -570,10 +570,14 @@
                           "features/memorylake/api-reference/access-control/create-access-group",
                           "features/memorylake/api-reference/access-control/get-access-group",
                           "features/memorylake/api-reference/access-control/update-access-group",
+                          "features/memorylake/api-reference/access-control/preview-delete-access-group",
                           "features/memorylake/api-reference/access-control/delete-access-group",
                           "features/memorylake/api-reference/access-control/list-access-group-members",
                           "features/memorylake/api-reference/access-control/add-access-group-members",
                           "features/memorylake/api-reference/access-control/remove-access-group-member",
+                          "features/memorylake/api-reference/access-control/list-access-group-move-candidates",
+                          "features/memorylake/api-reference/access-control/preview-move-access-group-members",
+                          "features/memorylake/api-reference/access-control/move-access-group-members",
                           "features/memorylake/api-reference/access-control/set-access-group-permissions",
                           "features/memorylake/api-reference/access-control/get-access-group-access-scope",
                           "features/memorylake/api-reference/access-control/set-access-group-access-scope",
@@ -593,12 +597,34 @@
                     ]
                   },
                   {
-                    "group": "Usage & Audit Logs",
+                    "group": "Resource Access by Type",
+                    "tag": "Preview",
+                    "pages": [
+                      "features/memorylake/api-reference/access-control/get-resource-access-by-type",
+                      "features/memorylake/api-reference/access-control/list-resource-permission-level-options",
+                      "features/memorylake/api-reference/access-control/set-resource-permission-level",
+                      "features/memorylake/api-reference/access-control/add-resource-scope-grant",
+                      "features/memorylake/api-reference/access-control/remove-resource-scope-grant"
+                    ]
+                  },
+                  {
+                    "group": "Usage",
                     "pages": [
                       "features/memorylake/api-reference/usage/get-usage",
                       "features/memorylake/api-reference/usage/get-usage-summary",
-                      "features/memorylake/api-reference/usage/list-usage-records",
-                      "features/memorylake/api-reference/usage/list-audit-logs"
+                      "features/memorylake/api-reference/usage/get-usage-by-key",
+                      "features/memorylake/api-reference/usage/get-rate-limit",
+                      "features/memorylake/api-reference/usage/list-usage-records"
+                    ]
+                  },
+                  {
+                    "group": "Audit Logs",
+                    "pages": [
+                      "features/memorylake/api-reference/audit/list-audit-events",
+                      "features/memorylake/api-reference/audit/get-audit-event",
+                      "features/memorylake/api-reference/audit/list-audit-actions",
+                      "features/memorylake/api-reference/audit/list-audit-actors",
+                      "features/memorylake/api-reference/audit/get-audit-retention"
                     ]
                   },
                   {
@@ -691,7 +717,8 @@
                     ]
                   },
                   "features/memorylake/api-reference/errors",
-                  "features/memorylake/api-reference/rate-limits"
+                  "features/memorylake/api-reference/rate-limits",
+                  "features/memorylake/api-reference/migrate-december-2026"
                 ]
               },
               {
@@ -1174,6 +1201,7 @@
                       "zh/features/memorylake/api-reference/team/get-team",
                       "zh/features/memorylake/api-reference/team/update-team",
                       "zh/features/memorylake/api-reference/team/create-team",
+                      "zh/features/memorylake/api-reference/apps/list-default-apps",
                       "zh/features/memorylake/api-reference/team/transfer-ownership",
                       "zh/features/memorylake/api-reference/team/delete-team"
                     ]
@@ -1186,7 +1214,8 @@
                       "zh/features/memorylake/api-reference/members/create-member",
                       "zh/features/memorylake/api-reference/members/update-member",
                       "zh/features/memorylake/api-reference/members/remove-member",
-                      "zh/features/memorylake/api-reference/members/list-roles",
+                      "zh/features/memorylake/api-reference/members/suspend-member",
+                      "zh/features/memorylake/api-reference/members/restore-member",
                       "zh/features/memorylake/api-reference/members/get-member-access-scope",
                       "zh/features/memorylake/api-reference/members/set-member-access-scope",
                       "zh/features/memorylake/api-reference/members/get-member-effective-permissions"
@@ -1198,7 +1227,8 @@
                       "zh/features/memorylake/api-reference/invitations/list-invitations",
                       "zh/features/memorylake/api-reference/invitations/create-invitation",
                       "zh/features/memorylake/api-reference/invitations/get-invitation",
-                      "zh/features/memorylake/api-reference/invitations/revoke-invitation"
+                      "zh/features/memorylake/api-reference/invitations/revoke-invitation",
+                      "zh/features/memorylake/api-reference/invitations/resend-invitation"
                     ]
                   },
                   {
@@ -1209,7 +1239,10 @@
                       "zh/features/memorylake/api-reference/api-keys/get-api-key",
                       "zh/features/memorylake/api-reference/api-keys/update-api-key",
                       "zh/features/memorylake/api-reference/api-keys/rotate-api-key",
-                      "zh/features/memorylake/api-reference/api-keys/revoke-api-key"
+                      "zh/features/memorylake/api-reference/api-keys/revoke-api-key",
+                      "zh/features/memorylake/api-reference/api-keys/revoke-previous-api-key",
+                      "zh/features/memorylake/api-reference/api-keys/list-api-key-transfer-candidates",
+                      "zh/features/memorylake/api-reference/api-keys/transfer-api-key"
                     ]
                   },
                   {
@@ -1241,19 +1274,13 @@
                     "group": "访问控制",
                     "pages": [
                       "zh/features/memorylake/api-reference/access-control/overview",
+                      "zh/features/memorylake/api-reference/access-control/manage-resource-access",
+                      "zh/features/memorylake/api-reference/access-control/manage-access-scope",
+                      "zh/features/memorylake/api-reference/access-control/migrate-resource-access",
                       "zh/features/memorylake/api-reference/access-control/get-permission-catalog",
                       "zh/features/memorylake/api-reference/access-control/list-my-permissions",
-                      {
-                        "group": "角色",
-                        "pages": [
-                          "zh/features/memorylake/api-reference/access-control/get-role",
-                          "zh/features/memorylake/api-reference/access-control/create-role",
-                          "zh/features/memorylake/api-reference/access-control/update-role",
-                          "zh/features/memorylake/api-reference/access-control/delete-role",
-                          "zh/features/memorylake/api-reference/access-control/get-role-access-scope",
-                          "zh/features/memorylake/api-reference/access-control/set-role-access-scope"
-                        ]
-                      },
+                      "zh/features/memorylake/api-reference/access-control/check-access",
+                      "zh/features/memorylake/api-reference/access-control/batch-check-access",
                       {
                         "group": "权限规则",
                         "pages": [
@@ -1269,10 +1296,14 @@
                           "zh/features/memorylake/api-reference/access-control/create-access-group",
                           "zh/features/memorylake/api-reference/access-control/get-access-group",
                           "zh/features/memorylake/api-reference/access-control/update-access-group",
+                          "zh/features/memorylake/api-reference/access-control/preview-delete-access-group",
                           "zh/features/memorylake/api-reference/access-control/delete-access-group",
                           "zh/features/memorylake/api-reference/access-control/list-access-group-members",
                           "zh/features/memorylake/api-reference/access-control/add-access-group-members",
                           "zh/features/memorylake/api-reference/access-control/remove-access-group-member",
+                          "zh/features/memorylake/api-reference/access-control/list-access-group-move-candidates",
+                          "zh/features/memorylake/api-reference/access-control/preview-move-access-group-members",
+                          "zh/features/memorylake/api-reference/access-control/move-access-group-members",
                           "zh/features/memorylake/api-reference/access-control/set-access-group-permissions",
                           "zh/features/memorylake/api-reference/access-control/get-access-group-access-scope",
                           "zh/features/memorylake/api-reference/access-control/set-access-group-access-scope",
@@ -1292,12 +1323,34 @@
                     ]
                   },
                   {
-                    "group": "用量与审计日志",
+                    "group": "按类型的资源访问权限",
+                    "tag": "预览",
+                    "pages": [
+                      "zh/features/memorylake/api-reference/access-control/get-resource-access-by-type",
+                      "zh/features/memorylake/api-reference/access-control/list-resource-permission-level-options",
+                      "zh/features/memorylake/api-reference/access-control/set-resource-permission-level",
+                      "zh/features/memorylake/api-reference/access-control/add-resource-scope-grant",
+                      "zh/features/memorylake/api-reference/access-control/remove-resource-scope-grant"
+                    ]
+                  },
+                  {
+                    "group": "用量",
                     "pages": [
                       "zh/features/memorylake/api-reference/usage/get-usage",
                       "zh/features/memorylake/api-reference/usage/get-usage-summary",
-                      "zh/features/memorylake/api-reference/usage/list-usage-records",
-                      "zh/features/memorylake/api-reference/usage/list-audit-logs"
+                      "zh/features/memorylake/api-reference/usage/get-usage-by-key",
+                      "zh/features/memorylake/api-reference/usage/get-rate-limit",
+                      "zh/features/memorylake/api-reference/usage/list-usage-records"
+                    ]
+                  },
+                  {
+                    "group": "审计日志",
+                    "pages": [
+                      "zh/features/memorylake/api-reference/audit/list-audit-events",
+                      "zh/features/memorylake/api-reference/audit/get-audit-event",
+                      "zh/features/memorylake/api-reference/audit/list-audit-actions",
+                      "zh/features/memorylake/api-reference/audit/list-audit-actors",
+                      "zh/features/memorylake/api-reference/audit/get-audit-retention"
                     ]
                   },
                   {
@@ -1390,7 +1443,8 @@
                     ]
                   },
                   "zh/features/memorylake/api-reference/errors",
-                  "zh/features/memorylake/api-reference/rate-limits"
+                  "zh/features/memorylake/api-reference/rate-limits",
+                  "zh/features/memorylake/api-reference/migrate-december-2026"
                 ]
               },
               {
@@ -1442,6 +1496,134 @@
     }
   },
   "redirects": [
+    {
+      "source": "/features/memorylake/api-reference/access-control/get-role",
+      "destination": "/features/memorylake/api-reference/access-control/get-access-group"
+    },
+    {
+      "source": "/features/memorylake/api-reference/access-control/create-role",
+      "destination": "/features/memorylake/api-reference/access-control/create-access-group"
+    },
+    {
+      "source": "/features/memorylake/api-reference/access-control/update-role",
+      "destination": "/features/memorylake/api-reference/access-control/update-access-group"
+    },
+    {
+      "source": "/features/memorylake/api-reference/access-control/delete-role",
+      "destination": "/features/memorylake/api-reference/access-control/delete-access-group"
+    },
+    {
+      "source": "/features/memorylake/api-reference/access-control/get-role-access-scope",
+      "destination": "/features/memorylake/api-reference/access-control/get-access-group-access-scope"
+    },
+    {
+      "source": "/features/memorylake/api-reference/access-control/set-role-access-scope",
+      "destination": "/features/memorylake/api-reference/access-control/set-access-group-access-scope"
+    },
+    {
+      "source": "/features/memorylake/api-reference/members/list-roles",
+      "destination": "/features/memorylake/api-reference/access-control/list-access-groups"
+    },
+    {
+      "source": "/features/memorylake/api-reference/usage/list-audit-logs",
+      "destination": "/features/memorylake/api-reference/audit/list-audit-events"
+    },
+    {
+      "source": "/zh/features/memorylake/api-reference/access-control/get-role",
+      "destination": "/zh/features/memorylake/api-reference/access-control/get-access-group"
+    },
+    {
+      "source": "/zh/features/memorylake/api-reference/access-control/create-role",
+      "destination": "/zh/features/memorylake/api-reference/access-control/create-access-group"
+    },
+    {
+      "source": "/zh/features/memorylake/api-reference/access-control/update-role",
+      "destination": "/zh/features/memorylake/api-reference/access-control/update-access-group"
+    },
+    {
+      "source": "/zh/features/memorylake/api-reference/access-control/delete-role",
+      "destination": "/zh/features/memorylake/api-reference/access-control/delete-access-group"
+    },
+    {
+      "source": "/zh/features/memorylake/api-reference/access-control/get-role-access-scope",
+      "destination": "/zh/features/memorylake/api-reference/access-control/get-access-group-access-scope"
+    },
+    {
+      "source": "/zh/features/memorylake/api-reference/access-control/set-role-access-scope",
+      "destination": "/zh/features/memorylake/api-reference/access-control/set-access-group-access-scope"
+    },
+    {
+      "source": "/zh/features/memorylake/api-reference/members/list-roles",
+      "destination": "/zh/features/memorylake/api-reference/access-control/list-access-groups"
+    },
+    {
+      "source": "/zh/features/memorylake/api-reference/usage/list-audit-logs",
+      "destination": "/zh/features/memorylake/api-reference/audit/list-audit-events"
+    },
+    {
+      "source": "/features/management-api/access-control/get-role",
+      "destination": "/features/memorylake/api-reference/access-control/get-access-group"
+    },
+    {
+      "source": "/features/management-api/access-control/create-role",
+      "destination": "/features/memorylake/api-reference/access-control/create-access-group"
+    },
+    {
+      "source": "/features/management-api/access-control/update-role",
+      "destination": "/features/memorylake/api-reference/access-control/update-access-group"
+    },
+    {
+      "source": "/features/management-api/access-control/delete-role",
+      "destination": "/features/memorylake/api-reference/access-control/delete-access-group"
+    },
+    {
+      "source": "/features/management-api/access-control/get-role-access-scope",
+      "destination": "/features/memorylake/api-reference/access-control/get-access-group-access-scope"
+    },
+    {
+      "source": "/features/management-api/access-control/set-role-access-scope",
+      "destination": "/features/memorylake/api-reference/access-control/set-access-group-access-scope"
+    },
+    {
+      "source": "/features/management-api/members/list-roles",
+      "destination": "/features/memorylake/api-reference/access-control/list-access-groups"
+    },
+    {
+      "source": "/features/management-api/usage/list-audit-logs",
+      "destination": "/features/memorylake/api-reference/audit/list-audit-events"
+    },
+    {
+      "source": "/zh/features/management-api/access-control/get-role",
+      "destination": "/zh/features/memorylake/api-reference/access-control/get-access-group"
+    },
+    {
+      "source": "/zh/features/management-api/access-control/create-role",
+      "destination": "/zh/features/memorylake/api-reference/access-control/create-access-group"
+    },
+    {
+      "source": "/zh/features/management-api/access-control/update-role",
+      "destination": "/zh/features/memorylake/api-reference/access-control/update-access-group"
+    },
+    {
+      "source": "/zh/features/management-api/access-control/delete-role",
+      "destination": "/zh/features/memorylake/api-reference/access-control/delete-access-group"
+    },
+    {
+      "source": "/zh/features/management-api/access-control/get-role-access-scope",
+      "destination": "/zh/features/memorylake/api-reference/access-control/get-access-group-access-scope"
+    },
+    {
+      "source": "/zh/features/management-api/access-control/set-role-access-scope",
+      "destination": "/zh/features/memorylake/api-reference/access-control/set-access-group-access-scope"
+    },
+    {
+      "source": "/zh/features/management-api/members/list-roles",
+      "destination": "/zh/features/memorylake/api-reference/access-control/list-access-groups"
+    },
+    {
+      "source": "/zh/features/management-api/usage/list-audit-logs",
+      "destination": "/zh/features/memorylake/api-reference/audit/list-audit-events"
+    },
     {
       "source": "/features/management-api/:slug*",
       "destination": "/features/memorylake/api-reference/:slug*"

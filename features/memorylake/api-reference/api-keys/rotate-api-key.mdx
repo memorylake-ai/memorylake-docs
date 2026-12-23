@@ -4,7 +4,7 @@ description: "Replaces the key material and returns the new value once"
 ---
 
 ```
-POST /openapi/memorylake/admin/v1/api-keys/{id}/rotate
+POST /openapi/memorylake/admin/v1/api-keys/{api_key_id}:rotate
 ```
 
 Replaces the key material and returns the new value once. The previous value stops working immediately. Whoever regenerates a key sees its new value, so only your own keys and virtual members' keys can be regenerated — another person's key is refused (403 API_KEY_OF_ANOTHER_MEMBER), a key whose creator has left the team must be transferred first (409 STATE_NOT_READY), and a virtual member's key needs member:manage_virtual (or the owner) and a member ranked below you (403 MEMBER_NOT_BELOW_CALLER). The same rules apply in the console.
@@ -22,7 +22,7 @@ Rotation is not naturally idempotent: every call mints a new key and stops the p
 
 ### Path Parameters
 
-<ParamField path="id" type="string" required>
+<ParamField path="api_key_id" type="string" required>
 Identifier of the API key
 </ParamField>
 
@@ -40,7 +40,7 @@ When the replaced key stops working. now (default) = immediately. 1h / 24h / 7d 
 
 <RequestExample>
 ```bash cURL
-curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/9d971b8b5813eb1ecceec31354c101b4/rotate' \
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/3cb596b9ffbfced70da393d199e32e50:rotate' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0' \
   -H 'Content-Type: application/json' \
@@ -58,7 +58,9 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/9d9
   <ResponseField name="key" type="string">The full API key, including the sk- prefix. Save it now — read endpoints never return it.</ResponseField>
   <ResponseField name="key_prefix" type="string">First 8 characters of the key body</ResponseField>
   <ResponseField name="name" type="string">Display name</ResponseField>
+  <ResponseField name="resource" type="string">Full identifier of this object in the permission service, &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;. Pass it unchanged as resource to the access check; do not build it yourself</ResponseField>
   <ResponseField name="key_suffix" type="string">Last 4 characters of the key</ResponseField>
+  <ResponseField name="prev_key_expires_at" type="integer">[Rotate API Key](/features/memorylake/api-reference/api-keys/rotate-api-key) only, when old_key_expires_in kept the previous key working for a while: when the previous key stops working, Unix seconds. Absent when the previous key stopped working at once.</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -72,7 +74,9 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/9d9
     "key": "sk-f6e5d4c3...redacted...b2a1",
     "key_prefix": "f6e5d4c3",
     "name": "Example name",
-    "key_suffix": "b2a1"
+    "resource": "example",
+    "key_suffix": "b2a1",
+    "prev_key_expires_at": 1760000000
   }
 }
 ```

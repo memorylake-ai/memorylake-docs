@@ -7,11 +7,15 @@ description: "创建用户组"
 POST /openapi/memorylake/admin/v1/access-groups
 ```
 
-创建用户组。其权限来自一个可选基础——角色（`base_role_key`）或另一个用户组（`base_access_group_id`），在创建时固定——加上其自身的权限列表。仅所有者或管理员可创建基于 `tenant_admin` 的用户组。每个团队最多 200 个用户组。
+创建用户组。其权限来自一个可选的基础——角色（`base_role_key`）或另一个用户组（`base_access_group_id`），创建后不可更改——再加上自身的权限列表。仅所有者或管理员可创建基于 `tenant_admin` 的用户组。每个团队最多 200 个用户组。名称在团队内唯一，主组与其他用户组一并计算，不区分大小写：名称已被占用时返回 409 `ALREADY_EXISTS`（`data.field` 为 `name`）。
+
+主组：传 `primary: true` 时创建主组（仅所有者可用）。主组只接受 `base_role_key`——`tenant_admin`、`tenant_member` 或某个自定义主组，其权限规则会被复制到新组；传 `base_access_group_id` 或 `permissions` 会被拒绝（400）。请用权限规则（`subject_type` 为 `group`）为它授予权限。
 
 <Note>
-**所需权限：** `access_group:manage`
+**所需权限：** 取决于您发送的内容：
 
+- `primary` 不为 true时：`access_group:manage`
+- `primary` 为 true（主组，即原来的自定义角色）时：`policy:custom_role_manage`
 - 如果改动会让某人获得管理员角色，或会缩小管理员能访问的范围，还需要由团队所有者或管理员操作。
 </Note>
 
@@ -32,7 +36,7 @@ POST /openapi/memorylake/admin/v1/access-groups
 </ParamField>
 
 <ParamField body="base_role_key" type="string">
-可选。该用户组授予此角色所授予的全部权限。授予 `tenant_admin` 需要所有者或管理员。可选值：`tenant_member`、`tenant_admin`。
+可选。其他用户组：`tenant_member` 或 `tenant_admin`，该组会授予所选主组授予的全部权限（`tenant_admin` 需由所有者或管理员操作）。主组：`tenant_admin`、`tenant_member` 或本团队的某个自定义主组，其权限规则会复制到新组（此后任一方的改动互不影响）；所有者组不能作为基础
 </ParamField>
 
 <ParamField body="description" type="string">
@@ -45,6 +49,10 @@ POST /openapi/memorylake/admin/v1/access-groups
   <ParamField body="permissions[].action" type="string" required>操作</ParamField>
   <ParamField body="permissions[].resource_type" type="string" required>资源类型（参见 `GET /permission-catalog?grantable_to=access_group`）</ParamField>
 </Expandable>
+</ParamField>
+
+<ParamField body="primary" type="boolean">
+可选。true 表示创建主组：成员通过其角色进入该组，且只接受 `base_role_key`（之后用 `subject_type` 为 `group` 的权限规则为其设置权限）。仅团队所有者可创建
 </ParamField>
 
 <RequestExample>
@@ -63,7 +71,8 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-group
         "action": "example",
         "resource_type": "example"
       }
-    ]
+    ],
+    "primary": false
   }'
 ```
 </RequestExample>
@@ -74,22 +83,64 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-group
 <Expandable title="Access Group 对象">
   <ResponseField name="created_at" type="integer">Unix 秒级时间戳</ResponseField>
   <ResponseField name="created_by" type="string">创建者的 `principal_id`</ResponseField>
-  <ResponseField name="group_id" type="string">标识符</ResponseField>
+  <ResponseField name="group_id" type="string">标识。对主组而言，它就是成员、邀请和虚拟成员的 `role` 字段所取的值（`tenant_owner`、`tenant_admin`、`tenant_member` 或自定义键）</ResponseField>
+  <ResponseField name="kind" type="string">preset：每个团队都有的三个组之一（所有者、管理员、成员），不能重命名、更改或删除。custom：由团队创建或来自应用的模板</ResponseField>
   <ResponseField name="member_count" type="integer">成员数</ResponseField>
   <ResponseField name="name" type="string">显示名称</ResponseField>
   <ResponseField name="permissions" type="array">
-  用户组在其基础角色或基础用户组之上额外授予的权限
+  该组在其基础角色或基础用户组之外授予的权限。主组始终为空（见 `role_permissions`）
   <Expandable title="Access Group Permission 对象">
     <ResponseField name="action" type="string">操作</ResponseField>
     <ResponseField name="resource_type" type="string">资源类型（参见 `GET /permission-catalog?grantable_to=access_group`）</ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="primary" type="boolean">主组表示成员在团队中的身份：每位成员有且只有一个主组，通过成员的 `role` 设置（不是把成员加入该组）。三个预设组都是主组。其他用户组可以自由加入，数量不限</ResponseField>
+  <ResponseField name="resource" type="string">该对象在权限服务中的完整标识 `<product>:<type>:<team>:<id>`。检查权限时原样作为 `resource` 传入，不要自己拼</ResponseField>
   <ResponseField name="updated_at" type="integer">Unix 秒级时间戳</ResponseField>
+  <ResponseField name="actions" type="object">
+  带 `type` 调用列出用户组时：您可以对该组执行的操作
+  <Expandable title="Access Group Actions 对象">
+    <ResponseField name="add_members" type="boolean">其他用户组：能否添加成员</ResponseField>
+    <ResponseField name="delete" type="boolean">能否删除该组</ResponseField>
+    <ResponseField name="edit_access_scope" type="boolean">主组：能否更改该组的访问范围</ResponseField>
+    <ResponseField name="edit_permissions" type="boolean">能否更改该组的权限（主组：即其权限规则）</ResponseField>
+    <ResponseField name="rename" type="boolean">能否重命名该组并更改其描述</ResponseField>
+    <ResponseField name="can_be_base" type="object">
+    预设主组：您能否以它为基础创建主组
+    <Expandable title="Access Group Gate State 对象">
+      <ResponseField name="allowed" type="boolean">是否允许</ResponseField>
+      <ResponseField name="reason" type="string">不能的原因：`no_preset`、`owner_only`、`no_permission` 或 `team_roles_managed_by_app`</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="delete_reason" type="string">主组，`delete` 为 false 时：`builtin`、`owner_only`、`managed_by_app` 或 `team_roles_managed_by_app`</ResponseField>
+    <ResponseField name="reason" type="string">该组本身不能更改的原因：`builtin`（预设组）、`managed_by_app`（由应用维护）、`team_roles_managed_by_app`（本团队的主组由其应用维护）。该组可以更改、只是您缺少权限时不返回</ResponseField>
+    <ResponseField name="scope_reason" type="string">主组，`edit_access_scope` 为 false 时：`owner_only`（仅所有者可更改管理员组的访问范围）、`managed_by_app` 或 `team_roles_managed_by_app`</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="admin_grant_only" type="boolean">仅主组：该组是管理员级，只有团队所有者能把人放入，虚拟成员不能进入</ResponseField>
+  <ResponseField name="assignable" type="boolean">仅主组：成员和邀请的写操作是否接受该组作为角色，对所有调用方一致（所有者组始终不接受）</ResponseField>
   <ResponseField name="base_access_group_id" type="string">该用户组授予此另一用户组所授予的全部权限。创建时确定，之后不可更改。</ResponseField>
-  <ResponseField name="base_role_key" type="string">该用户组授予此角色（`tenant_member` 或 `tenant_admin`）所授予的全部权限。创建时确定，之后不可更改。</ResponseField>
+  <ResponseField name="base_label_key" type="string">带 `type` 调用列出用户组时的自定义主组：`base_role_key` 为预设组时，其显示名称的稳定键</ResponseField>
+  <ResponseField name="base_name" type="string">带 `type` 调用列出用户组时的自定义主组：`base_role_key` 所指的组为自定义组时，该组的名称</ResponseField>
+  <ResponseField name="base_role_key" type="string">其他用户组：该组授予此主组（`tenant_member` 或 `tenant_admin`）授予的全部权限。主组：创建时其权限规则所复制自的组。创建后不可更改。</ResponseField>
+  <ResponseField name="caller_can_assign" type="boolean">仅在列出用户组时对主组返回：您本人能否通过更改角色或邀请把人放入该组</ResponseField>
+  <ResponseField name="denied_resource_count" type="integer">带 `type` 调用列出用户组时，且 `denies` 为 true 的其他用户组：该组禁止其成员访问的资源</ResponseField>
+  <ResponseField name="denies" type="boolean">带 `type` 调用列出用户组时的其他用户组：true 表示该组禁止成员访问资源，而不是授予</ResponseField>
   <ResponseField name="description" type="string">描述</ResponseField>
+  <ResponseField name="granted_resource_count" type="integer">带 `type` 调用列出用户组时的其他用户组：在本平台上授予该组的资源</ResponseField>
+  <ResponseField name="label_key" type="string">仅预设组：显示名称的稳定键（例如 `rbac.role.tenant_admin.label`），供以自己的语言显示名称的客户端使用</ResponseField>
+  <ResponseField name="managed_by_app_id" type="string">当该组由某个应用维护时返回（团队由该应用创建，且该组来自应用的模板）：不能在团队中重命名、更改或删除</ResponseField>
+  <ResponseField name="managed_by_app_name" type="string">带 `type` 调用列出用户组时，与 `managed_by_app_id` 一起返回：应用的显示名称，语言取自 `Accept-Language`</ResponseField>
+  <ResponseField name="role_permissions" type="array">
+  仅在获取、创建和更新用户组时对主组返回，且仅对拥有 `tenant:policy` 上 `policy:manage` 的调用方返回：该组授予的每项权限及其来源。请用权限规则（`subject_type` 为 `group`）更改
+  <Expandable title="Role Permission 对象">
+    <ResponseField name="permission" type="string">权限，格式为 `<resource_type>:<action>`（例如 `memorylake:project:project:read`）</ResponseField>
+    <ResponseField name="source" type="string">`built_in`：属于预设组定义的一部分。`base_role`：创建时所基于的组同样授予该权限。`role_rule`：仅由该组自身的权限规则授予。</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="scope_mode" type="string">带 `type` 调用列出用户组时的主组：该组访问范围的覆盖面——always_all（所有者组）、all（全部）或 only（仅所选实例，见 `scope_summary`）</ResponseField>
   <ResponseField name="scope_summary" type="array">
-  用户组开放访问的实例，按资源类型计数
+  该组可访问的实例数，按资源类型统计。带 `type` 调用列出用户组时的主组：其访问范围所选的实例数，按资源类型统计（`scope_mode` 为 only 时）
   <Expandable title="Access Group Scope Count 对象">
     <ResponseField name="instance_count" type="integer">用户组向其成员开放访问的此类型实例</ResponseField>
     <ResponseField name="resource_type" type="string">资源类型</ResponseField>
@@ -107,6 +158,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-group
     "created_at": 1760000000,
     "created_by": "example",
     "group_id": "6f8976043c3a1d0040a5853315a3c843",
+    "kind": "preset",
     "member_count": 1,
     "name": "Example name",
     "permissions": [
@@ -115,10 +167,44 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-group
         "resource_type": "example"
       }
     ],
+    "primary": false,
+    "resource": "example",
     "updated_at": 1760000000,
+    "actions": {
+      "add_members": false,
+      "delete": false,
+      "edit_access_scope": false,
+      "edit_permissions": false,
+      "rename": false,
+      "can_be_base": {
+        "allowed": false,
+        "reason": "example"
+      },
+      "delete_reason": "example",
+      "reason": "builtin",
+      "scope_reason": "example"
+    },
+    "admin_grant_only": false,
+    "assignable": false,
     "base_access_group_id": "d62d704744ca464eeee07a49ef8c2877",
+    "base_label_key": "example",
+    "base_name": "Example base",
     "base_role_key": "tenant_member",
+    "caller_can_assign": false,
+    "denied_resource_count": 1,
+    "denies": false,
     "description": "Example description",
+    "granted_resource_count": 1,
+    "label_key": "example",
+    "managed_by_app_id": "efdaeb71c0d7f0738592171e50b2dfc0",
+    "managed_by_app_name": "Example managed by app",
+    "role_permissions": [
+      {
+        "permission": "example",
+        "source": "built_in"
+      }
+    ],
+    "scope_mode": "always_all",
     "scope_summary": [
       {
         "instance_count": 1,

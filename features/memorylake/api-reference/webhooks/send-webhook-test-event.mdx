@@ -4,7 +4,7 @@ description: "Queues a webhook.test event to the endpoint, also while the webhoo
 ---
 
 ```
-POST /openapi/memorylake/admin/v1/webhooks/{webhook_id}/test
+POST /openapi/memorylake/admin/v1/webhooks/{webhook_id}:test
 ```
 
 Queues a webhook.test event to the endpoint, also while the webhook is disabled. It is sent once (no retries) and does not count toward disabling after failures; follow it with [Get Delivery](/features/memorylake/api-reference/webhooks/get-webhook-delivery).
@@ -19,10 +19,17 @@ Queues a webhook.test event to the endpoint, also while the webhook is disabled.
 Identifier of the webhook
 </ParamField>
 
+### Headers
+
+<ParamField header="Idempotency-Key" type="string">
+Optional. Retrying with the same value replays the first result instead of acting twice.
+</ParamField>
+
 <RequestExample>
 ```bash cURL
-curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/16522a01eaa7b9feef48caafb0b487a5/test' \
-  -H 'Authorization: Bearer sk_xxxxxx'
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/16522a01eaa7b9feef48caafb0b487a5:test' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
 ```
 </RequestExample>
 

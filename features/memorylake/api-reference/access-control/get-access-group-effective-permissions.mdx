@@ -9,6 +9,8 @@ GET /openapi/memorylake/admin/v1/access-groups/{group_id}/effective-permissions
 
 Returns everything the group grants, each permission with where it comes from (the base role or base group, or the group's own list), plus the instances it gives access to.
 
+Primary groups: not available (400): [Get Access Group](/features/memorylake/api-reference/access-control/get-access-group) returns role_permissions.
+
 <Note>
 **Permission required:** `access_group:view`
 </Note>
@@ -16,7 +18,7 @@ Returns everything the group grants, each permission with where it comes from (t
 ### Path Parameters
 
 <ParamField path="group_id" type="string" required>
-Identifier
+Identifier. For a primary group it is the value the role field of members, invitations and virtual members takes (tenant_owner, tenant_admin, tenant_member or a custom key)
 </ParamField>
 
 <RequestExample>

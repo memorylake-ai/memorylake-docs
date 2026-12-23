@@ -9,6 +9,8 @@ GET /openapi/memorylake/admin/v1/members/{principal_id}/access-scope
 
 Returns, per resource type, whether the member reaches every instance (mode all) or only the listed ones (mode instances), with the actions allowed on each.
 
+view=full returns what the console's access scope editor shows: per resource type whether the caller can edit it (editable, readonly_reason) and add to it (addable), each instance's name, current level and where it comes from, the subject's own denials (excluded) with the access each one blocks, version (the ETag, unquoted) and subject (with writes_blocked_reason: impersonation, or cannot_act_on_member for a member the caller may not change). view=basic, the default, is unchanged. The ETag is the fingerprint of the subject's access scope rows, limits and denials, the same in both views.
+
 <Note>
 **Permission required:** `member:set_scope`
 </Note>
@@ -17,6 +19,12 @@ Returns, per resource type, whether the member reaches every instance (mode all)
 
 <ParamField path="principal_id" type="string" required>
 Identifier of the member (`principal_id`)
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="view" type="string" default="basic">
+basic (default): the scope per type. full: what the console's access scope editor shows — per type whether it can be edited and why not, each instance's name, level and where it comes from, the subject's denials (excluded) with what they block, version and subject. Both views carry the same ETag.
 </ParamField>
 
 <RequestExample>

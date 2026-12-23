@@ -1,0 +1,255 @@
+---
+title: "列出审计事件"
+description: "列出团队的审计事件，最新的在前：成员、API Key 和应用所做的变更（`category` 为 management），以及平台自动记录的事件（`category` 为 system）"
+---
+
+```
+GET /openapi/platform/v1/teams/{team}/audit-events
+```
+
+列出团队的审计事件，最新的在前：成员、API Key 和应用所做的变更（`category` 为 management），以及平台自动记录的事件（`category` 为 system）。拥有 `log:read_all` 时列出整个团队的事件；只有 `log:read_self` 的调用方只能看到自己的操作（包括应用代其上报的），按其他成员的 `actor_id` 筛选会被拒绝。时间窗口默认为最近 7 天，最长 92 天。不返回总数——用 `continuation_token` 翻页，直到响应不再返回它。频率限制：默认每个 Key 每分钟 20 次请求，与其他操作分开计数。需要翻阅大量记录时，请使用最大的 `page_size`（100）。
+
+<Note>
+**所需权限：** `log:read_all`（全团队）或 `log:read_self`（仅本人）
+
+- 按其他成员的 `actor_id` 筛选时：`log:read_all`
+</Note>
+
+### 路径参数
+
+<ParamField path="team" type="string" required>
+API Key 所属团队的 ID
+</ParamField>
+
+### 查询参数
+
+<ParamField query="page_size" type="integer" default="20">
+每页条目数（1–100）
+</ParamField>
+
+<ParamField query="continuation_token" type="string">
+上一页返回的令牌，内容不透明。翻页时请带上相同的筛选条件。
+</ParamField>
+
+<ParamField query="category" type="string">
+management：成员、Key 和应用所做的变更；system：平台自动记录。省略则两类都返回。
+</ParamField>
+
+<ParamField query="action" type="string">
+只列出这些操作，用逗号分隔（最多 20 个），例如 `member:change_role,member:remove`
+</ParamField>
+
+<ParamField query="action_prefix" type="string">
+只列出以此开头的操作，例如 `member:`
+</ParamField>
+
+<ParamField query="actor_id" type="string">
+只列出由这些成员（`principal_id`）执行的事件，用逗号分隔（最多 20 个）。只能查看自己事件的调用方只能传自己的 ID。
+</ParamField>
+
+<ParamField query="source" type="string">
+platform：由平台记录；app：由应用上报。省略则两类都返回。
+</ParamField>
+
+<ParamField query="app_id" type="string">
+只列出该应用上报的事件
+</ParamField>
+
+<ParamField query="target_type" type="string">
+只列出作用于该类对象的事件
+</ParamField>
+
+<ParamField query="target_id" type="string">
+只列出作用于该对象 ID 的事件
+</ParamField>
+
+<ParamField query="result" type="string">
+只列出该结果的事件。可选值：`succeeded`、`failed`、`partial`。
+</ParamField>
+
+<ParamField query="request_id" type="string">
+只列出该请求产生的事件：请求 ID，或控制台显示的请求编号（即 trace ID）
+</ParamField>
+
+<ParamField query="start_time" type="integer">
+要包含的最早事件时间，Unix 秒级时间戳（含）。默认为 `end_time` 前 7 天。
+</ParamField>
+
+<ParamField query="end_time" type="integer">
+事件时间上限，Unix 秒级时间戳（不含）。默认为当前时间。时间窗口最长 92 天。
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/teams/187aa059784269e334b8ac31b00c0c89/audit-events' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Team Audit Event List 对象">
+  <ResponseField name="items" type="array">
+  当前页的条目列表
+  <Expandable title="Team Audit Event 对象">
+    <ResponseField name="action" type="string">平台操作的格式为 `resource:verb`（如 `member:change_role`）；应用操作的格式为 `<product>.<resource>.<verb>`</ResponseField>
+    <ResponseField name="actor" type="object">
+    <Expandable title="Audit Event Actor 对象">
+      <ResponseField name="type" type="string">user：成员；api_key：用 API Key 发起的请求（Key 以其所有者的身份行事，由 `principal_id` 指明）；app：应用；platform：平台工作人员；system：平台自动执行。`cli` 不会出现在团队的审计事件中。以后可能增加更多取值</ResponseField>
+      <ResponseField name="api_key_id" type="string">`type` 为 api_key 时：Key 的 ID</ResponseField>
+      <ResponseField name="app_id" type="string">`type` 为 app 时：应用标识</ResponseField>
+      <ResponseField name="display_name" type="string">该成员的显示名称</ResponseField>
+      <ResponseField name="on_behalf_of" type="object">
+      `type` 为 app 时：应用指明的实际操作人（有指明时返回）
+      <Expandable title="Audit Event On Behalf Of 对象">
+        <ResponseField name="principal_id" type="string">应用指明的实际操作人</ResponseField>
+        <ResponseField name="display_name" type="string">该成员的显示名称</ResponseField>
+        <ResponseField name="status" type="string">上报时该成员是否属于本团队。可选值：`member`、`not_member`。</ResponseField>
+      </Expandable>
+      </ResponseField>
+      <ResponseField name="principal_id" type="string">`type` 为 user 时：操作人；为 api_key 时：该 Key 的所有者</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="category" type="string">management：成员、Key 或应用所做的变更；system：平台自动记录。以后可能增加更多取值</ResponseField>
+    <ResponseField name="id" type="string">审计事件 ID</ResponseField>
+    <ResponseField name="occurred_at" type="integer">发生时间，Unix 秒级时间戳</ResponseField>
+    <ResponseField name="occurred_at_ms" type="integer">同一时刻的 Unix 毫秒级时间戳</ResponseField>
+    <ResponseField name="received_at" type="integer">平台记录该事件的时间，Unix 秒级时间戳</ResponseField>
+    <ResponseField name="received_at_ms" type="integer">同一时刻的 Unix 毫秒级时间戳</ResponseField>
+    <ResponseField name="result" type="string">结果。以后可能增加更多取值。可选值：`succeeded`、`failed`、`partial`。</ResponseField>
+    <ResponseField name="schema_version" type="string">该结构的版本号；只会随新增字段而增加</ResponseField>
+    <ResponseField name="source" type="object">
+    <Expandable title="Audit Event Source 对象">
+      <ResponseField name="type" type="string">platform：由平台记录；app：由应用上报。以后可能增加更多取值</ResponseField>
+      <ResponseField name="app_id" type="string">`type` 为 app 时：上报该事件的应用</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="targets" type="array">
+    操作对象；没有时为空
+    <Expandable title="Audit Event Target 对象">
+      <ResponseField name="id" type="string">目标 ID</ResponseField>
+      <ResponseField name="label" type="string">事件发生时的可读名称；对象为成员时，为其当前的显示名称。邮箱地址仅对有权查看的调用方显示</ResponseField>
+      <ResponseField name="type" type="string">对象类型</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="team_id" type="string">团队 ID</ResponseField>
+    <ResponseField name="changes" type="object">
+    变更内容。仅在获取单条事件时返回，并按您的权限过滤
+    <Expandable title="Audit Event Changes 对象">
+      <ResponseField name="after" type="object">变更后的值（仅包含变化的字段）</ResponseField>
+      <ResponseField name="before" type="object">变更前的值（仅包含变化的字段）</ResponseField>
+      <ResponseField name="changed_fields" type="array">发生变化的字段</ResponseField>
+      <ResponseField name="details" type="object">角色、用户组、限额等平台自有内容的变更：以名称而非内部 ID 描述的变更内容</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="context" type="object">
+    <Expandable title="Audit Event Context 对象">
+      <ResponseField name="credential" type="object">
+      执行该变更所用的凭证（有记录时返回）
+      <Expandable title="Audit Event Credential 对象">
+        <ResponseField name="type" type="string">凭证类型。以后可能增加更多取值。可选值：`api_key`、`app_credential`、`cli`。</ResponseField>
+        <ResponseField name="id" type="string">凭证的 ID，绝不包含密钥内容</ResponseField>
+      </Expandable>
+      </ResponseField>
+      <ResponseField name="ip" type="string">客户端 IP 地址（有记录时返回）</ResponseField>
+      <ResponseField name="request_id" type="string">请求 ID；应用上报的事件为应用自己的请求 ID</ResponseField>
+      <ResponseField name="trace_id" type="string">W3C trace ID（32 位小写十六进制）；控制台将其显示为请求编号</ResponseField>
+      <ResponseField name="user_agent" type="string">客户端 User-Agent（有记录时返回）</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="metadata" type="object">应用上报的事件：应用自带的键值详情</ResponseField>
+    <ResponseField name="reason" type="string">失败或部分失败的原因代码（有记录时返回）</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="continuation_token" type="string">用于获取下一页的令牌；最后一页不返回</ResponseField>
+  <ResponseField name="total" type="integer">所有分页中符合筛选条件的条目总数；无法获取计数时省略</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "action": "member:change_role",
+        "actor": {
+          "type": "user",
+          "api_key_id": "e58c3f755038db653433c6b61776e872",
+          "app_id": "740fcc7c1198a2ffd533091ace52be85",
+          "display_name": "Alice",
+          "on_behalf_of": {
+            "principal_id": "d595d1606f97f9bfbca8e52bc50a7f57",
+            "display_name": "Alice",
+            "status": "member"
+          },
+          "principal_id": "9e0ef2f6c27a5f82a912f053e8971545"
+        },
+        "category": "management",
+        "id": "645da81483197c56e6b97f033372238a",
+        "occurred_at": 1760000000,
+        "occurred_at_ms": 1760000000000,
+        "received_at": 1760000000,
+        "received_at_ms": 1760000000000,
+        "result": "succeeded",
+        "schema_version": "example",
+        "source": {
+          "type": "platform",
+          "app_id": "b62ec267613b03ea395bf3ec5b3557a7"
+        },
+        "targets": [
+          {
+            "id": "2375b7036c5ee2c4b6004c3b00617194",
+            "label": "Alice",
+            "type": "member"
+          }
+        ],
+        "team_id": "984953fef616b389938d8c3025e93359",
+        "changes": {
+          "after": "example",
+          "before": "example",
+          "changed_fields": [
+            "example"
+          ],
+          "details": {
+            "key": "example"
+          }
+        },
+        "context": {
+          "credential": {
+            "type": "api_key",
+            "id": "ae10567c3e261f7d78552c34c7a159ad"
+          },
+          "ip": "203.0.113.7",
+          "request_id": "3555ab1c210e20402c62b493229a3d9d",
+          "trace_id": "f86ff54d2254b836c37757482b2e32f2",
+          "user_agent": "my-app/1.0"
+        },
+        "metadata": {
+          "key": "example"
+        },
+        "reason": "example"
+      }
+    ],
+    "continuation_token": "eyJvZmZzZXQiOjIwfQ",
+    "total": 1
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `400` | 参数或请求体无效 |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

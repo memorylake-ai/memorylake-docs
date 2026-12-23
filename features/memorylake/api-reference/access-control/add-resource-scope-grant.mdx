@@ -1,0 +1,250 @@
+---
+title: "Add Resource to Scope"
+description: "Deprecated: an access scope belongs to the member or access group, so its successor is Set Member Access Scope / Set Access Group Access Scope"
+noindex: true
+---
+
+```
+PUT /openapi/memorylake/admin/v1/access/resources/{type}/{id}/scope-grants/{subject_type}/{subject_id}
+```
+
+Deprecated: an access scope belongs to the member or access group, so its successor is [Set Member Access Scope](/features/memorylake/api-reference/members/set-member-access-scope) / [Set Access Group Access Scope](/features/memorylake/api-reference/access-control/set-access-group-access-scope). To give someone a level on this resource use [`createResourceAccessGrant`](/features/memorylake/api-reference/access-control/manage-resource-access) instead — a different primitive, not a renamed one.
+
+Adds this instance to the access scope of a member who is limited to listed instances, or to an access group's instance list. Repeating it changes nothing. A member who is not limited already reaches every instance (409), and a member whose role cannot view this resource type is not helped by it (409). A scope only decides which instances the member reaches; it grants no permissions — to let them write to this instance, use [Set Resource Permission Level](/features/memorylake/api-reference/access-control/set-resource-permission-level) instead. \{type\} is a resource type's full name &lt;product&gt;:&lt;type&gt;; the types this accepts are those [Get Permission Catalog](/features/memorylake/api-reference/access-control/get-permission-catalog) lists with an access object. A type that is not registered, disabled, platform operator-side, has no access description, or belongs to an app this team cannot use answers 404, the same as an endpoint that does not exist. A type whose access.served is false answers 501 NOT_IMPLEMENTED for now. An id of the wrong shape for the type (access.id_shape) is refused with 422. The caller must also be able to view the instance themselves (the type's access.view_action). The response is the access list (as [Get Resource Access by Type](/features/memorylake/api-reference/access-control/get-resource-access-by-type)), so a caller without the share action also needs access_group:view, checked before anything changes.
+
+<Note>
+**Permission required:** `` on `id` or `member:set_scope` (when `subject_type` is `members`) or `access_group:manage` (when `subject_type` is `access-groups`)
+
+- Also required: `` on `id` or `access_group:view`
+- Also required: `` on `id`
+</Note>
+
+### Path Parameters
+
+<ParamField path="type" type="string" required>
+Resource type, the permission service's full name &lt;product&gt;:&lt;type&gt; (for example memorylake:project). Addressable types are those the permission catalog lists with an access object.
+</ParamField>
+
+<ParamField path="id" type="string" required>
+Instance id, as returned by the app's data API. For types whose access.id_shape is composite the id is &lt;parent_id&gt;/&lt;id&gt;; write the slash as %2F.
+</ParamField>
+
+<ParamField path="subject_type" type="string" required>
+members or access-groups
+</ParamField>
+
+<ParamField path="subject_id" type="string" required>
+principal_id of a member, or an access group id
+</ParamField>
+
+### Headers
+
+<ParamField header="Idempotency-Key" type="string">
+Optional. Retrying with the same value replays the first result.
+</ParamField>
+
+### Request Body
+
+<ParamField body="reason" type="string" required>
+Why the change is made; recorded in the audit log
+</ParamField>
+
+<ParamField body="workspace_id" type="string">
+Projects only: the project's workspace, so the project can be shown by name in access scopes
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access/resources/69fe54519fa3f0970282fb2b41b71a9e/9d971b8b5813eb1ecceec31354c101b4/scope-grants/members/89914667f74821b220f374d323f0f4b0' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "reason": "example",
+    "workspace_id": "246f75eb9441218536baaab6cb431e14"
+  }'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Resource Access View object">
+  <ResponseField name="allowed" type="array">
+  Members and access groups that reach the instance
+  <Expandable title="Resource Access Entry object">
+    <ResponseField name="name" type="string">Display name</ResponseField>
+    <ResponseField name="subject_id" type="string">principal_id, or access group id</ResponseField>
+    <ResponseField name="subject_type" type="string">member or access_group</ResponseField>
+    <ResponseField name="actions" type="array">Actions the explicit sources allow</ResponseField>
+    <ResponseField name="blocked_by" type="string">For blocked entries: scope = limited to other instances; permission = their role cannot view this resource type at all</ResponseField>
+    <ResponseField name="level_options" type="object">
+    Members: the levels the caller may set them to here
+    <Expandable title="Permission Level Options object">
+      <ResponseField name="can_set_none" type="boolean">Whether the caller may remove the member's level (level none)</ResponseField>
+      <ResponseField name="settable_levels" type="array">Levels the caller may set this member to (excluding the current one)</ResponseField>
+      <ResponseField name="blocked_reason" type="string">Why the current level cannot be lowered or removed: outranked = the member's level is not below the caller's; last_manager = the member is the last one who can manage the resource; no_permission = the caller cannot share this resource</ResponseField>
+      <ResponseField name="current_level" type="string">The member's level set on this instance; omitted when none is set. One of: `read`, `write`, `manage`.</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="member_count" type="integer">Access groups: number of members</ResponseField>
+    <ResponseField name="permission_level" type="string">What the member can do on this instance, from every source combined. One of: `read`, `write`, `manage`.</ResponseField>
+    <ResponseField name="role" type="string">Members: their role</ResponseField>
+    <ResponseField name="scope_grant_count" type="integer">How many instances of this resource type are in the subject's access scope</ResponseField>
+    <ResponseField name="scope_mode" type="string">Members: all = not limited by an access scope for this resource type; instances = limited to the instances in their scope</ResponseField>
+    <ResponseField name="sources" type="array">
+    How the subject reaches the instance
+    <Expandable title="Resource Access Source object">
+      <ResponseField name="type" type="string">role: the member's role reaches every instance. scope_grant: the instance is in the subject's access scope. access_group: an access group's instance list. parent: granted on the parent workspace. permission_level: a permission level set on this instance.</ResponseField>
+      <ResponseField name="access_group_id" type="string">For access_group: the group</ResponseField>
+      <ResponseField name="access_group_name" type="string">For access_group: its name</ResponseField>
+      <ResponseField name="actions" type="array">Actions this source allows; ["*"] = all the subject's permissions allow</ResponseField>
+      <ResponseField name="parent_id" type="string">For parent: the parent workspace id</ResponseField>
+      <ResponseField name="permission_levels" type="array">For permission_level: the levels held on this instance</ResponseField>
+    </Expandable>
+    </ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="allowed_count" type="integer">Members who can access the instance</ResponseField>
+  <ResponseField name="blocked" type="array">
+  Members who cannot
+  <Expandable title="Resource Access Entry object">
+    <ResponseField name="name" type="string">Display name</ResponseField>
+    <ResponseField name="subject_id" type="string">principal_id, or access group id</ResponseField>
+    <ResponseField name="subject_type" type="string">member or access_group</ResponseField>
+    <ResponseField name="actions" type="array">Actions the explicit sources allow</ResponseField>
+    <ResponseField name="blocked_by" type="string">For blocked entries: scope = limited to other instances; permission = their role cannot view this resource type at all</ResponseField>
+    <ResponseField name="level_options" type="object">
+    Members: the levels the caller may set them to here
+    <Expandable title="Permission Level Options object">
+      <ResponseField name="can_set_none" type="boolean">Whether the caller may remove the member's level (level none)</ResponseField>
+      <ResponseField name="settable_levels" type="array">Levels the caller may set this member to (excluding the current one)</ResponseField>
+      <ResponseField name="blocked_reason" type="string">Why the current level cannot be lowered or removed: outranked = the member's level is not below the caller's; last_manager = the member is the last one who can manage the resource; no_permission = the caller cannot share this resource</ResponseField>
+      <ResponseField name="current_level" type="string">The member's level set on this instance; omitted when none is set. One of: `read`, `write`, `manage`.</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="member_count" type="integer">Access groups: number of members</ResponseField>
+    <ResponseField name="permission_level" type="string">What the member can do on this instance, from every source combined. One of: `read`, `write`, `manage`.</ResponseField>
+    <ResponseField name="role" type="string">Members: their role</ResponseField>
+    <ResponseField name="scope_grant_count" type="integer">How many instances of this resource type are in the subject's access scope</ResponseField>
+    <ResponseField name="scope_mode" type="string">Members: all = not limited by an access scope for this resource type; instances = limited to the instances in their scope</ResponseField>
+    <ResponseField name="sources" type="array">
+    How the subject reaches the instance
+    <Expandable title="Resource Access Source object">
+      <ResponseField name="type" type="string">role: the member's role reaches every instance. scope_grant: the instance is in the subject's access scope. access_group: an access group's instance list. parent: granted on the parent workspace. permission_level: a permission level set on this instance.</ResponseField>
+      <ResponseField name="access_group_id" type="string">For access_group: the group</ResponseField>
+      <ResponseField name="access_group_name" type="string">For access_group: its name</ResponseField>
+      <ResponseField name="actions" type="array">Actions this source allows; ["*"] = all the subject's permissions allow</ResponseField>
+      <ResponseField name="parent_id" type="string">For parent: the parent workspace id</ResponseField>
+      <ResponseField name="permission_levels" type="array">For permission_level: the levels held on this instance</ResponseField>
+    </Expandable>
+    </ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="grantable_levels" type="array">Permission levels the caller may set on this instance; empty when the caller cannot share it</ResponseField>
+  <ResponseField name="instance_id" type="string">Instance id; &lt;workspace_id&gt;/&lt;id&gt; for workspace actors and agents</ResponseField>
+  <ResponseField name="resource_type" type="string">Resource type</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "allowed": [
+      {
+        "name": "Example name",
+        "subject_id": "e9225468996bae25743a2b64eeb19cc7",
+        "subject_type": "member",
+        "actions": [
+          "example"
+        ],
+        "blocked_by": "scope",
+        "level_options": {
+          "can_set_none": true,
+          "settable_levels": [
+            "example"
+          ],
+          "blocked_reason": "outranked",
+          "current_level": "read"
+        },
+        "member_count": 1,
+        "permission_level": "read",
+        "role": "tenant_member",
+        "scope_grant_count": 1,
+        "scope_mode": "all",
+        "sources": [
+          {
+            "type": "role",
+            "access_group_id": "21b69c2e4fc3734ad8c25bf8b5224366",
+            "access_group_name": "Example access group",
+            "actions": [],
+            "parent_id": "ba8581988563142580f3237fbf400514",
+            "permission_levels": []
+          }
+        ]
+      }
+    ],
+    "allowed_count": 1,
+    "blocked": [
+      {
+        "name": "Example name",
+        "subject_id": "e9225468996bae25743a2b64eeb19cc7",
+        "subject_type": "member",
+        "actions": [
+          "example"
+        ],
+        "blocked_by": "scope",
+        "level_options": {
+          "can_set_none": true,
+          "settable_levels": [
+            "example"
+          ],
+          "blocked_reason": "outranked",
+          "current_level": "read"
+        },
+        "member_count": 1,
+        "permission_level": "read",
+        "role": "tenant_member",
+        "scope_grant_count": 1,
+        "scope_mode": "all",
+        "sources": [
+          {
+            "type": "role",
+            "access_group_id": "21b69c2e4fc3734ad8c25bf8b5224366",
+            "access_group_name": "Example access group",
+            "actions": [],
+            "parent_id": "ba8581988563142580f3237fbf400514",
+            "permission_levels": []
+          }
+        ]
+      }
+    ],
+    "grantable_levels": [
+      "example"
+    ],
+    "instance_id": "a88bb6c846106e751d8cf36bdeb592fe",
+    "resource_type": "example"
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | A parameter or the body is invalid |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `404` | The resource does not exist |
+| `409` | The request conflicts with the current state, e.g. a duplicate or a limit reached |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |
+| `501` |  |
+| `503` | Temporarily unavailable. Retry later |
