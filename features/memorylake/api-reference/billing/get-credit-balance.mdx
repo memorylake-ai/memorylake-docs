@@ -34,7 +34,15 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
     <ResponseField name="expires_at" type="integer">When the bucket expires, Unix seconds; omitted for one_time and for an expired subscription bucket</ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="has_billing_portal" type="boolean">true = the team has a payment-provider customer, so the provider's billing portal can be opened</ResponseField>
+  <ResponseField name="quota" type="integer">The one-time bucket in internal quota units (the value tokens are derived from). For SDK conversion only; show tokens.</ResponseField>
+  <ResponseField name="subscription_quota" type="integer">The subscription bucket in internal quota units, as stored — reported even after expires_at has passed (the token figures count an expired bucket as 0). For SDK conversion only; show tokens.</ResponseField>
+  <ResponseField name="subscription_quota_expire_at" type="integer">When the subscription bucket expires, Unix seconds, as stored (0 = none); reported even when it has passed</ResponseField>
+  <ResponseField name="subscription_used_quota" type="integer">Internal quota units used from the current subscription grant. For SDK conversion only; show tokens.</ResponseField>
   <ResponseField name="unlimited" type="boolean">true = usage is not charged against the balance (billing_mode metering_only)</ResponseField>
+  <ResponseField name="subscription_used_tokens" type="integer">Spent from the current subscription grant, in tokens; team scope only</ResponseField>
+  <ResponseField name="used_scope" type="string">Whose spending used_tokens is: team = the whole team (usage:view_all); self = the caller's own in this team (usage:view_self only). Absent without a usage permission</ResponseField>
+  <ResponseField name="used_tokens" type="integer">Spent so far, in tokens: the team's total (subscription and one-time), or the caller's own when used_scope is self</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -53,7 +61,15 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
         "expires_at": 1760000000
       }
     ],
-    "unlimited": false
+    "has_billing_portal": true,
+    "quota": 1,
+    "subscription_quota": 1,
+    "subscription_quota_expire_at": 1760000000,
+    "subscription_used_quota": 1,
+    "unlimited": false,
+    "subscription_used_tokens": 1200000,
+    "used_scope": "team",
+    "used_tokens": 1200000
   }
 }
 ```

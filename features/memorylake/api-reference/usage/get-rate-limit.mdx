@@ -1,0 +1,57 @@
+---
+title: "Get Your Request Rate"
+description: "Returns the request rate of the member the call is made as (an API key acts as the member who created it) against the per-minute limit of their account's rate group, right now"
+---
+
+```
+GET /openapi/memorylake/admin/v1/usage/rate-limit
+```
+
+Returns the request rate of the member the call is made as (an API key acts as the member who created it) against the per-minute limit of their account's rate group, right now. Where a team's pricing tier sets its own limits, the limit enforced on requests can differ from the one reported here. Answers 409 when no limit is configured for the account's rate group.
+
+<Note>
+**Permission required:** none — any member's key can call this
+</Note>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/rate-limit' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Rate Limit object">
+  <ResponseField name="max_requests_per_minute" type="integer">The limit; 0 when there is none</ResponseField>
+  <ResponseField name="requests_per_minute" type="integer">Requests counted against the limit in the current one-minute window</ResponseField>
+  <ResponseField name="used_percent" type="number">requests_per_minute as a percentage of the limit, rounded down to two decimals; 0 when there is no limit</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "max_requests_per_minute": 1,
+    "requests_per_minute": 1,
+    "used_percent": 1
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `409` | The request conflicts with the current state, e.g. a duplicate or a limit reached |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |

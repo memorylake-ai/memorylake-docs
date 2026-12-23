@@ -1,0 +1,57 @@
+---
+title: "获取当前请求速率"
+description: "返回调用身份对应成员（API Key 即其创建人）此刻的请求速率，以及其账号限速分组的每分钟上限"
+---
+
+```
+GET /openapi/memorylake/admin/v1/usage/rate-limit
+```
+
+返回调用身份对应成员（API Key 即其创建人）此刻的请求速率，以及其账号限速分组的每分钟上限。团队的价格档位另设限流时，实际对请求执行的上限可能与此处不同。账号的限速分组未配置上限时返回 409。
+
+<Note>
+**所需权限：** 无——团队任一成员的 Key 都可以调用
+</Note>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/rate-limit' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Rate Limit 对象">
+  <ResponseField name="max_requests_per_minute" type="integer">上限；没有上限时为 0</ResponseField>
+  <ResponseField name="requests_per_minute" type="integer">当前一分钟窗口内计入限制的请求数</ResponseField>
+  <ResponseField name="used_percent" type="number">`requests_per_minute` 占上限的百分比，向下取整到两位小数；没有上限时为 0</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "max_requests_per_minute": 1,
+    "requests_per_minute": 1,
+    "used_percent": 1
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `409` | 请求与当前状态冲突，例如重复或已达上限 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

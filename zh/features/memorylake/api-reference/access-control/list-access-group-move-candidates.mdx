@@ -1,0 +1,112 @@
+---
+title: "列出可调入主组的成员"
+description: "列出团队成员及其当前所在的主组，以及您能否把他们调入该组（不能时说明原因）"
+---
+
+```
+GET /openapi/memorylake/admin/v1/access-groups/{group_id}/move-candidates
+```
+
+列出团队成员及其当前所在的主组，以及您能否把他们调入该组（不能时说明原因）。仅适用于主组（其他用户组返回 400）。
+
+<Note>
+**所需权限：** `member:change_role`
+</Note>
+
+### 路径参数
+
+<ParamField path="group_id" type="string" required>
+某个主组的 `group_id`
+</ParamField>
+
+### 查询参数
+
+<ParamField query="q" type="string">
+按名称搜索成员（可查看联系方式的调用方还可按邮箱搜索）
+</ParamField>
+
+<ParamField query="continuation_token" type="string">
+上一页返回的令牌
+</ParamField>
+
+<ParamField query="page" type="integer">
+页码，从 1 开始；可代替 `continuation_token`（1–1000000）
+</ParamField>
+
+<ParamField query="page_size" type="integer">
+每页成员数，1–100（默认 20）
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups/7013fb5c15cfb29411f040967354b8a3/move-candidates' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Access Group Move Candidate List 对象">
+  <ResponseField name="items" type="array">
+  当前页的条目列表
+  <Expandable title="Access Group Move Candidate 对象">
+    <ResponseField name="current_group_id" type="string">当前所在的主组</ResponseField>
+    <ResponseField name="display_name" type="string">显示名称</ResponseField>
+    <ResponseField name="movable" type="boolean">您能否把该成员调入该组</ResponseField>
+    <ResponseField name="principal_id" type="string">成员</ResponseField>
+    <ResponseField name="suspended" type="boolean">已停用</ResponseField>
+    <ResponseField name="virtual" type="boolean">虚拟成员</ResponseField>
+    <ResponseField name="current_group_label_key" type="string">预设组：显示名称的稳定键</ResponseField>
+    <ResponseField name="current_group_name" type="string">名称（自定义组）</ResponseField>
+    <ResponseField name="email" type="string">邮箱，仅对可查看联系方式的调用方返回</ResponseField>
+    <ResponseField name="reason" type="string">不能的原因：`already_in_group`、`owner`（通过转让所有权更改）、`admin_owner_only`、`virtual_not_allowed`、`exceeds_own`（该组授予您没有的权限）、`not_assignable`，或与操作对象有关的原因（`owner_only_self`、`peer_admin`、`self`、`target_not_lower`、`no_capability`）</ResponseField>
+    <ResponseField name="role_version" type="string">调入时作为 `version` 传回：如果期间有人更改了其主组，则不会调入任何人</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="continuation_token" type="string">用于获取下一页的令牌；最后一页不返回</ResponseField>
+  <ResponseField name="total" type="integer">所有分页中符合筛选条件的条目总数；无法获取计数时省略</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "current_group_id": "2cbe66440dd221d22ce637c8b9ee9519",
+        "display_name": "Alice",
+        "movable": false,
+        "principal_id": "5ebe0e4bf5a6d952fb44aa19697301f8",
+        "suspended": false,
+        "virtual": false,
+        "current_group_label_key": "example",
+        "current_group_name": "Example current group",
+        "email": "alice@example.com",
+        "reason": "example",
+        "role_version": "example"
+      }
+    ],
+    "continuation_token": "eyJvZmZzZXQiOjIwfQ",
+    "total": 1
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `400` | 参数或请求体无效 |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `404` | 资源不存在 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

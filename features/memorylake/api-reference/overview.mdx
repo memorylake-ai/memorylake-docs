@@ -13,6 +13,17 @@ The MemoryLake API lets you feed documents and conversations into a project, aut
 https://app.memorylake.ai/openapi/memorylake
 ```
 
+## Team management paths
+
+Endpoints that manage a team — members, API keys, access control, billing and so on — sit under one of two prefixes:
+
+| Prefix | Team | Used by |
+|---|---|---|
+| `/openapi/memorylake/admin/v1` | The team your API key belongs to | Most team endpoints |
+| `/openapi/platform/v1/teams/{team}` | `{team}` in the path: the `id` from [Get Team](/features/memorylake/api-reference/team/get-team). It must be your API key's team; any other team answers `404` | The same endpoints, plus newer ones that exist only here, such as [audit logs](/features/memorylake/api-reference/audit/list-audit-events) |
+
+Each page shows the path to use. If you called these endpoints before December 22, 2026, see [Migrating to the December 2026 API](/features/memorylake/api-reference/migrate-december-2026).
+
 ## Authentication
 
 All API requests require a Bearer token in the `Authorization` header. See [Authentication](/features/memorylake/api-reference/authentication) for details.
@@ -57,23 +68,27 @@ Read, rename, create and delete teams, and transfer ownership.
 </Card>
 
 <Card title="Members" icon="users" href="/features/memorylake/api-reference/members/list-members">
-The team roster, roles, virtual members and access scopes.
+The team roster, primary groups, virtual members, suspension and access scopes.
 </Card>
 
 <Card title="Invitations" icon="envelope" href="/features/memorylake/api-reference/invitations/list-invitations">
-Invite people by email and revoke pending invitations.
+Invite people by email, and resend or revoke pending invitations.
 </Card>
 
 <Card title="API Keys" icon="key" href="/features/memorylake/api-reference/api-keys/list-api-keys">
-Create, rotate and revoke API keys.
+Create, rotate, transfer and revoke API keys.
 </Card>
 
 <Card title="Access Control" icon="shield-halved" href="/features/memorylake/api-reference/access-control/overview">
-Roles, permission rules, access groups and who can access each resource.
+Primary groups, permission rules, access groups and who can access each resource.
 </Card>
 
-<Card title="Usage & Audit Logs" icon="chart-line" href="/features/memorylake/api-reference/usage/get-usage">
-Quota, consumption by model and member, usage records and the audit trail.
+<Card title="Usage" icon="chart-line" href="/features/memorylake/api-reference/usage/get-usage">
+Quota, consumption by model, member and API key, and usage records.
+</Card>
+
+<Card title="Audit Logs" icon="clipboard-list" href="/features/memorylake/api-reference/audit/list-audit-events">
+Who changed what in the team, and when.
 </Card>
 
 <Card title="Billing" icon="credit-card" href="/features/memorylake/api-reference/billing/get-subscription">
@@ -145,10 +160,10 @@ When the response has no `continuation_token`, there are no more pages.
 
 ### Idempotent requests
 
-Write endpoints that change your team — creating a key, rotating it, inviting someone, changing a role — accept an optional `Idempotency-Key` header. Send any unique string, such as a UUID. Retrying with the same value within 24 hours replays the first response, errors included, instead of making the change again, and the replayed response carries `Idempotency-Replayed: true`. Reusing a value with different parameters, or while the first request is still running, is refused. A secret, such as a new API key, is returned only in the first response. Endpoints that accept the header list it under **Headers**.
+Write endpoints that change your team — creating a key, rotating it, inviting someone, changing a member's primary group — accept an optional `Idempotency-Key` header. Send any unique string, such as a UUID. Retrying with the same value within 24 hours replays the first response, errors included, instead of making the change again, and the replayed response carries `Idempotency-Replayed: true`. Reusing a value with different parameters, or while the first request is still running, is refused. A secret, such as a new API key, is returned only in the first response. Endpoints that accept the header list it under **Headers**.
 
 ```bash
-curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/{id}/rotate' \
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/{api_key_id}:rotate' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
 ```

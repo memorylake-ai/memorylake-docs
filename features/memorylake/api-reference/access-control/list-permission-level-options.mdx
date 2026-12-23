@@ -9,6 +9,10 @@ GET /openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}/permission
 
 Returns the permission levels you may set for one member or access group on the resource, and which one they hold now.
 
+<Warning>
+Deprecated. This operation keeps working until a removal date is announced, and its responses carry a `Deprecation` header. Use the operations in [Manage Access to a Resource](/features/memorylake/api-reference/access-control/manage-resource-access) instead; see [Migrating from the Earlier Resource Access Operations](/features/memorylake/api-reference/access-control/migrate-resource-access).
+</Warning>
+
 | `resource_type` | `resource_id` is | Permission |
 |---|---|---|
 | `workspaces` | `workspace_id` | `workspace:assign` on `workspace_id`<br />Also required: `workspace:read` on `workspace_id` |

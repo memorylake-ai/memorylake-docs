@@ -1,6 +1,6 @@
 ---
 title: "Roles and Permissions"
-description: "Grant the right access to the right people — base roles, custom roles, and per-resource scopes"
+description: "Grant the right access to the right people — primary groups, user groups, and per-resource scopes"
 ---
 
 <Frame>
@@ -12,7 +12,9 @@ description: "Grant the right access to the right people — base roles, custom 
   />
 </Frame>
 
-## Base Roles
+## Primary Groups
+
+Every member belongs to exactly one **primary group**, which decides their role in the team. Three come with every team:
 
 - **Owner**: the creator (or a transferred successor). Can dissolve the team, transfer ownership, allocate quotas, adjust roles, and remove members.
 - **Admin**: day-to-day operations. Can invite and remove members, adjust quotas and roles, and manage team resources — but cannot dissolve the team or take ownership.
@@ -27,15 +29,28 @@ description: "Grant the right access to the right people — base roles, custom 
   />
 </Frame>
 
-## Custom Roles
+### Custom primary groups
 
-When the three base roles are too coarse, define **custom roles** with exactly the capabilities you need — for example a "Knowledge Curator" who can resolve memory conflicts and manage documents but cannot invite members, or a "Read-only Auditor" for compliance review.
+When the three preset groups are too coarse, the Owner can create **custom primary groups** with exactly the capabilities you need — for example a "Knowledge Curator" who can resolve memory conflicts and manage documents but cannot invite members, or a "Read-only Auditor" for compliance review.
 
 Every grantable capability is listed in the [Permission Reference](/features/team-collaboration/permission-reference), with identifiers (`project:doc_read`, `project:mem_conflict_resolve`, `drive:item_add`, …) and what a member sees when a permission is missing.
 
+<Note>
+Custom primary groups were called custom roles before December 22, 2026.
+</Note>
+
+## User Groups
+
+A **user group** gives its members extra permissions, or access to extra resources, on top of their primary group. A member can be in any number of user groups. The API calls them [access groups](/features/memorylake/api-reference/access-control/overview).
+
 ## Per-Resource Scopes
 
-Beyond roles, permissions can be scoped to **specific resource instances** — a member can hold `project:read` on one project and not another. Scopable resource types are **workspaces**, **projects**, and **database connections**; granting a workspace-level scope cascades to the projects inside it.
+Beyond groups, permissions can be scoped to **specific resource instances** — a member can hold `project:read` on one project and not another. Scopable resource types are **workspaces**, **projects**, and **database connections**.
+
+When you grant someone access to a workspace, choose how far it reaches:
+
+- **Workspace only**: the workspace itself, but not its projects or documents.
+- **Workspace and all content**: also current and future projects, and the documents that inherit access from them.
 
 > *Typical use*: a contractor gets access to exactly the "Vendor audit" project in the Operations workspace — everything else stays invisible.
 
@@ -44,24 +59,24 @@ Beyond roles, permissions can be scoped to **specific resource instances** — a
 | Area | What's possible |
 |---|---|
 | Team management | Create, update details, transfer ownership (Owner only), dissolve |
-| Members & invitations | Email or link invitations, resend/revoke, role assignment, removal; members may leave |
+| Members & invitations | Email or link invitations, resend/revoke, primary group assignment, suspension, removal; members may leave |
 | Quota allocation | Team totals and per-member allocations; insufficient quota blocks calls immediately |
-| Roles & scopes | Base roles, custom roles, and per-resource scopes |
+| Groups & scopes | Primary groups, user groups, and per-resource scopes |
 | Statistics | Team-wide usage, member rankings, model usage; members always see their own |
 | Space switching | Switch between personal and team context — quota and permissions follow the active space |
 
 ## Setting Up a New Team
 
 1. Create the team and complete its details in the console (**Teams → My Teams**).
-2. Invite colleagues from the team's **Invites** tab, assigning roles as you go — both inviter and invitee need verified email addresses.
-3. Promote core colleagues to Admin; leave others as Member, or define custom roles for finer control.
+2. Invite colleagues from the team's **Invites** tab, choosing a primary group as you go — both inviter and invitee need verified email addresses.
+3. Promote core colleagues to Admin; leave others as Member, or create custom primary groups for finer control.
 4. Allocate per-member quotas on the **Members** tab, then have members switch to the team context for their calls.
 
 ## Secure Handover
 
 1. Confirm the successor is already a member with an appropriate role.
 2. The Owner performs **Transfer Ownership** — the previous Owner is automatically downgraded.
-3. Tighten remaining permissions: adjust roles, revoke resource scopes, and disable API keys belonging to departing members.
+3. Tighten remaining permissions: change primary groups, revoke resource scopes, and disable API keys belonging to departing members.
 
 <Warning>
 An API key inherits the permissions of the member who created it. When someone leaves or is downgraded, review and disable their keys — otherwise automation may keep running with their old access.

@@ -44,6 +44,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
     <Expandable title="Balance Alert Threshold object">
       <ResponseField name="type" type="string">percent_used = alert when the share of the subscription cycle (or, without a subscription, of all credit ever added) used reaches value percent; tokens_remaining = alert when the balance falls to value tokens</ResponseField>
       <ResponseField name="value" type="integer">1–99 for percent_used; 1–1,000,000,000 for tokens_remaining</ResponseField>
+      <ResponseField name="quota" type="integer">tokens_remaining only: the same level in the internal credit unit, without the rounding value has (1 token = a fixed number of units). Omitted for percent_used</ResponseField>
     </Expandable>
     </ResponseField>
     <ResponseField name="triggered_at" type="integer">When the active alert fired, Unix seconds</ResponseField>
@@ -54,6 +55,24 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
   <Expandable title="Balance Alert Threshold object">
     <ResponseField name="type" type="string">percent_used = alert when the share of the subscription cycle (or, without a subscription, of all credit ever added) used reaches value percent; tokens_remaining = alert when the balance falls to value tokens</ResponseField>
     <ResponseField name="value" type="integer">1–99 for percent_used; 1–1,000,000,000 for tokens_remaining</ResponseField>
+    <ResponseField name="quota" type="integer">tokens_remaining only: the same level in the internal credit unit, without the rounding value has (1 token = a fixed number of units). Omitted for percent_used</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="banner" type="object">
+  The most severe level in effect, as the console's low-balance banner shows it. Omitted when no banner is showing
+  <Expandable title="Balance Alert Banner object">
+    <ResponseField name="balance_quota" type="integer">The same balance in internal quota units. For SDK conversion only; show tokens.</ResponseField>
+    <ResponseField name="balance_tokens" type="integer">The balance when it fired, in tokens (negative after an overdraft)</ResponseField>
+    <ResponseField name="fired_at" type="integer">When it fired, Unix seconds</ResponseField>
+    <ResponseField name="severity" type="string">warning = a level was reached; critical = the most severe configured level was reached; exhausted = no balance is left</ResponseField>
+    <ResponseField name="threshold" type="object">
+    The level that fired
+    <Expandable title="Balance Alert Threshold object">
+      <ResponseField name="type" type="string">percent_used = alert when the share of the subscription cycle (or, without a subscription, of all credit ever added) used reaches value percent; tokens_remaining = alert when the balance falls to value tokens</ResponseField>
+      <ResponseField name="value" type="integer">1–99 for percent_used; 1–1,000,000,000 for tokens_remaining</ResponseField>
+      <ResponseField name="quota" type="integer">tokens_remaining only: the same level in the internal credit unit, without the rounding value has (1 token = a fixed number of units). Omitted for percent_used</ResponseField>
+    </Expandable>
+    </ResponseField>
   </Expandable>
   </ResponseField>
 </Expandable>
@@ -79,16 +98,29 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
       "balance_tokens": 1200000,
       "threshold": {
         "type": "percent_used",
-        "value": 1
+        "value": 1,
+        "quota": 1
       },
       "triggered_at": 1760000000
     },
     "thresholds": [
       {
         "type": "percent_used",
-        "value": 1
+        "value": 1,
+        "quota": 1
       }
-    ]
+    ],
+    "banner": {
+      "balance_quota": 1,
+      "balance_tokens": 1200000,
+      "fired_at": 1760000000,
+      "severity": "warning",
+      "threshold": {
+        "type": "percent_used",
+        "value": 1,
+        "quota": 1
+      }
+    }
   }
 }
 ```

@@ -1,0 +1,92 @@
+---
+title: "列出审计操作人"
+description: "列出某个时间窗口内在团队审计事件中作为操作人出现的成员，可用于按操作人筛选"
+---
+
+```
+GET /openapi/platform/v1/teams/{team}/audit-actors
+```
+
+列出某个时间窗口内在团队审计事件中作为操作人出现的成员，可用于按操作人筛选。只有 `log:read_self` 的调用方只会得到自己。
+
+<Note>
+**所需权限：** `log:read_all`（全团队）或 `log:read_self`（仅本人）
+</Note>
+
+### 路径参数
+
+<ParamField path="team" type="string" required>
+API Key 所属团队的 ID
+</ParamField>
+
+### 查询参数
+
+<ParamField query="page_size" type="integer" default="20">
+（1–100）
+</ParamField>
+
+<ParamField query="continuation_token" type="string">
+</ParamField>
+
+<ParamField query="start_time" type="integer">
+Unix 秒级时间戳（含）。默认为 `end_time` 之前 7 天。
+</ParamField>
+
+<ParamField query="end_time" type="integer">
+Unix 秒级时间戳（不含）。默认为当前时间。窗口最长 92 天。
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/teams/187aa059784269e334b8ac31b00c0c89/audit-actors' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Audit Actor Entry List 对象">
+  <ResponseField name="items" type="array">
+  当前页的条目列表
+  <Expandable title="Audit Actor Entry 对象">
+    <ResponseField name="principal_id" type="string"></ResponseField>
+    <ResponseField name="display_name" type="string"></ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="continuation_token" type="string">用于获取下一页的令牌；最后一页不返回</ResponseField>
+  <ResponseField name="total" type="integer">所有分页中符合筛选条件的条目总数；无法获取计数时省略</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "principal_id": "741138beac95b4657a04baac5661fe9c",
+        "display_name": "Alice"
+      }
+    ],
+    "continuation_token": "eyJvZmZzZXQiOjIwfQ",
+    "total": 1
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `400` | 参数或请求体无效 |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

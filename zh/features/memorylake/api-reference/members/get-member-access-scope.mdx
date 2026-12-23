@@ -9,6 +9,8 @@ GET /openapi/memorylake/admin/v1/members/{principal_id}/access-scope
 
 按资源类型返回成员是可访问所有实例（`all` 模式）还是仅可访问所列实例（`instances` 模式），以及各实例上允许的操作。
 
+`view=full` 返回控制台访问范围编辑器所展示的内容：每种资源类型调用方能否编辑（`editable`、`readonly_reason`）和能否添加（`addable`），每个实例的名称、当前级别及其来源，该主体自己设置的禁止访问（`excluded`）及每一项挡掉的访问权限，`version`（即 `ETag`，不带引号）以及 `subject`（其中 `writes_blocked_reason` 为 `impersonation`，或调用方无权修改该成员时为 `cannot_act_on_member`）。默认的 `view=basic` 保持不变。`ETag` 是该主体访问范围记录、限制与禁止访问的指纹，两种视图相同。
+
 <Note>
 **所需权限：** `member:set_scope`
 </Note>
@@ -17,6 +19,12 @@ GET /openapi/memorylake/admin/v1/members/{principal_id}/access-scope
 
 <ParamField path="principal_id" type="string" required>
 成员的标识符（`principal_id`）
+</ParamField>
+
+### 查询参数
+
+<ParamField query="view" type="string" default="basic">
+`basic`（默认）：按类型给出的范围。`full`：控制台访问范围编辑器所展示的内容——每种类型能否编辑及不能编辑的原因，每个实例的名称、级别及其来源，该主体的禁止访问（`excluded`）及其挡掉的访问权限，`version` 与 `subject`。两种视图带同一个 `ETag`。
 </ParamField>
 
 <RequestExample>

@@ -7,7 +7,7 @@ description: "按 列出权限规则 返回的 `rule_id` 删除一条规则"
 DELETE /openapi/memorylake/admin/v1/permission-rules/{rule_id}
 ```
 
-按[列出权限规则](/zh/features/memorylake/api-reference/access-control/list-permission-rules)返回的 `rule_id` 删除一条规则。内置管理员和成员角色的规则不可删除（409）。
+按[列出权限规则](/zh/features/memorylake/api-reference/access-control/list-permission-rules)返回的 `rule_id` 删除一条规则。预设的管理员组和成员组的规则不能删除（409）。
 
 <Note>
 **所需权限：** `policy:manage`

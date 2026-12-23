@@ -1,0 +1,109 @@
+---
+title: "Batch Check Access"
+description: "Answers up to 100 questions about the caller in one call, in input order"
+---
+
+```
+POST /openapi/memorylake/admin/v1/access/batch-check
+```
+
+Answers up to 100 questions about the caller in one call, in input order. More than 100 is refused with 422 INVALID_ARGUMENT (request validation), never truncated. Any member may ask about themselves. One malformed question refuses the whole batch with 400 INVALID_ARGUMENT naming it (checks[i]).
+
+<Note>
+**Permission required:** none — any member's key can call this
+</Note>
+
+### Request Body
+
+<ParamField body="checks" type="array" required>
+<Expandable title="Access Batch Check Item object">
+  <ParamField body="checks[].action" type="string" required>Action name, &lt;product&gt;:&lt;type&gt;.&lt;verb&gt;</ParamField>
+  <ParamField body="checks[].correlation_id" type="string" required></ParamField>
+  <ParamField body="checks[].resource" type="string" required>The resource's full identifier &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;, exactly as the resource field the owning service returned; the team must be the caller's. The id * asks about every resource of the type</ParamField>
+  <ParamField body="checks[].channel" type="string">Accepted for compatibility; actions are no longer offered per channel, so it does not change the answer. One of: `web`, `openapi`, `internal`, ``.</ParamField>
+</Expandable>
+</ParamField>
+
+<ParamField body="consistency" type="object">
+Accepted for compatibility; every check reads the latest committed rules
+<Expandable title="Consistency object">
+  <ParamField body="consistency.mode" type="string">One of: `minimize_latency`, `fully_consistent`, ``.</ParamField>
+  <ParamField body="consistency.token" type="string"></ParamField>
+</Expandable>
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access/batch-check' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "checks": [
+      {
+        "action": "memorylake:project.read",
+        "correlation_id": "14498ca7b3d1cb46671227817a781bae",
+        "resource": "memorylake:project:tm_1:p_7",
+        "channel": "web"
+      }
+    ],
+    "consistency": {
+      "mode": "minimize_latency",
+      "token": "example"
+    }
+  }'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Access Batch Check Result object">
+  <ResponseField name="catalog_revision" type="integer">Revision of the registered products, resource types and actions</ResponseField>
+  <ResponseField name="consistency_token" type="string">Always empty: no longer used</ResponseField>
+  <ResponseField name="policy_revision" type="integer">Always 0: policies no longer carry a revision</ResponseField>
+  <ResponseField name="results" type="array">
+  <Expandable title="Access Check Result object">
+    <ResponseField name="allowed" type="boolean"></ResponseField>
+    <ResponseField name="catalog_revision" type="integer">Revision of the registered products, resource types and actions</ResponseField>
+    <ResponseField name="policy_revision" type="integer">Always 0: policies no longer carry a revision</ResponseField>
+    <ResponseField name="correlation_id" type="string"></ResponseField>
+    <ResponseField name="reason_code" type="string">Why not: NO_MATCHING_GRANT (nothing grants it) or SCOPE_EXCEEDED (a boundary stops it). EXPLICITLY_DENIED, CONDITION_NOT_MET, ACTION_DISABLED and ACTION_NOT_EXPOSED are no longer returned</ResponseField>
+  </Expandable>
+  </ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "catalog_revision": 1,
+    "consistency_token": "example",
+    "policy_revision": 1,
+    "results": [
+      {
+        "allowed": false,
+        "catalog_revision": 1,
+        "policy_revision": 1,
+        "correlation_id": "5b55d5ef331a6fd455904f7d5f344792",
+        "reason_code": "example"
+      }
+    ]
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | A parameter or the body is invalid |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |

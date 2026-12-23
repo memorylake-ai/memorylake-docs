@@ -4,7 +4,7 @@ description: "预估在不做其他更改的情况下将订阅切换到 `plan_id
 ---
 
 ```
-GET /openapi/memorylake/admin/v1/billing/subscription/plan-change-preview
+GET /openapi/memorylake/admin/v1/billing/subscription:previewPlanChange
 ```
 
 预估在不做其他更改的情况下将订阅切换到 `plan_id` 的费用：立即收取的按比例折算金额、其明细项、变更生效时间以及下一张完整发票。`proration_date` 回显计算按比例折算所依据的时刻。无需费用的切换会返回 `applicable` 为 false 并附带原因。变更套餐本身需在控制台中完成。
@@ -21,7 +21,7 @@ GET /openapi/memorylake/admin/v1/billing/subscription/plan-change-preview
 
 <RequestExample>
 ```bash cURL
-curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/subscription/plan-change-preview?plan_id=9e50b1aed525a8280e28b9662b6a7ba0' \
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/subscription:previewPlanChange?plan_id=9e50b1aed525a8280e28b9662b6a7ba0' \
   -H 'Authorization: Bearer sk_xxxxxx'
 ```
 </RequestExample>

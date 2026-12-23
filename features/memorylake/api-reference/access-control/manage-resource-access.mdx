@@ -1,0 +1,215 @@
+---
+title: "Manage Access to a Resource"
+description: "Grant, change and remove permission levels on one resource, deny members, and set what every member gets"
+---
+
+These operations manage who can access one resource and at what level: the same things a resource's **Access** page in the console does. Use them to give a person or an access group a level, change or remove it, deny a member, set what every member of the team gets, and see why someone can or cannot access the resource.
+
+They replace the earlier resource access operations. If you call those today, see [Migrating from the Earlier Resource Access Operations](/features/memorylake/api-reference/access-control/migrate-resource-access).
+
+## Address
+
+Every operation on this page lives under one path:
+
+```
+https://app.memorylake.ai/openapi/platform/v1/teams/{team}/access/resources/{type}/{id}
+```
+
+| Part | Value |
+|---|---|
+| `{team}` | Your team's `id`, as [Get Team](/features/memorylake/api-reference/team/get-team) returns it. It must be the team your API key belongs to. |
+| `{type}` | The resource type's full name, from the table below |
+| `{id}` | The resource's id. For an actor or agent bound to a workspace, the id is `<workspace_id>/<actor_id>` (or `<agent_id>`); write the slash as `%2F` |
+
+| `{type}` | Resource |
+|---|---|
+| `memorylake:workspace` | Workspace |
+| `memorylake:project` | Project |
+| `memorylake:actor` | Actor |
+| `memorylake:agent` | Agent |
+| `memorylake:skill` | Skill |
+| `memorylake:boundary` | Boundary |
+| `memorylake:workspace_actor` | An actor bound to a workspace |
+| `memorylake:workspace_agent` | An agent bound to a workspace |
+| `memorylake:dbconn` | Database connection (levels `read` and `manage` only) |
+| `memorylake:db_datasource` | Database datasource |
+| `memorylake:analysis_model` | Analysis model |
+
+The last three appear only when your team uses the database features.
+
+The [permission catalog](/features/memorylake/api-reference/access-control/get-permission-catalog) lists every type you can use here: the ones with an `access` object. An unknown type answers `404`, an id of the wrong shape `422`. You must be able to view the resource yourself.
+
+These operations exist only under `/openapi/platform/v1`. The same paths under `/openapi/memorylake/admin/v1` answer `404`.
+
+## Words used on this page
+
+| Word | Meaning |
+|---|---|
+| Level | `read`, `write` or `manage`; a row of the list may also show `custom` when someone holds a hand-picked set of actions. Not every type has every level: `summary.caller.grantable_levels` lists the ones you may grant here. You can only grant levels you hold yourself. |
+| Subject | Who holds a level: a person (`subject_kind` `person`, `subject_id` the member's `principal_id`) or an access group (`group`, the group's id). |
+| Source | Where a row's level comes from: the member's primary group (their role), another access group, the parent workspace, the general access, or a grant on this resource. Each row of the list carries it in `level_source`. |
+| General access | What every member of the team gets on this resource: `mode` `team_default` and a `level`. Owners and admins set it. |
+| Denial | Blocks one member from this resource whatever their primary group, other access groups or levels give. Only people can be denied, never the owner, an admin or yourself. |
+| Inheritance | A project gets the access set on its workspace. For one subject you can stop that on one project, and restore it later. |
+
+## Operations
+
+Paths are relative to the address above. The part after a colon is an action on what comes before it: write it as is, for example `…/grants:batchCreate`. The earlier forms with a slash, such as `/grants/batch`, still work until 2027-02-28 at the latest; see [Migrating to the December 2026 API](/features/memorylake/api-reference/migrate-december-2026#action-paths).
+
+| Operation | Method and path | What it does |
+|---|---|---|
+| `getResourceAccessSummary` | `GET /summary` | The general access, how many members can and cannot access, and your own standing: your level, whether you can manage access, the levels you may grant, and which type-specific operations apply (`supports`) |
+| `listResourceAccessGrants` | `GET /grants` | Every row with access: primary groups (`subject_kind` `role`), access groups, people, inherited levels and the general access, each with its level, source, the levels you may set it to (`settable_levels`) and whether you can remove it (`removable`) |
+| `listResourceAccessMembers` | `GET /members` | The team's members split into who can (`verdict=can`) and who cannot (`verdict=cannot`) access, grouped by why |
+| `explainResourceAccess` | `GET :explain`, appended to the address with no slash | Whether one member can access, at which level, why (`basis`) and what would change it (`fixes`). When the member reaches an access group through other groups rather than being a direct member, that group's `basis` row carries `via` (the groups passed on the way, nearest the member first, at most 4; any more are counted in `via_omitted`). Without `principal_id` it explains your own access |
+| `createResourceAccessGrant` | `POST /grants` | Give a person or access group a level |
+| `batchCreateResourceAccessGrants` | `POST /grants:batchCreate` | The same for up to 200 subjects at once |
+| `updateResourceAccessGrant` | `PATCH /grants/{subject_kind}/{subject_id}` | Raise or lower an existing level |
+| `deleteResourceAccessGrant` | `DELETE /grants/{subject_kind}/{subject_id}` | Remove the levels granted on this resource |
+| `previewDeleteResourceAccessGrant` | `GET /grants/{subject_kind}/{subject_id}:previewDelete` | What the subject (for a group, each member) keeps after the removal, and from where |
+| `listResourceAccessGrantCandidates` | `GET /grant-candidates?level=…` | Access groups, members and pending invitations, each with whether that level can be granted to them |
+| `listResourceAccessGrantProjects` | `GET /grant-projects` | Workspaces only: the workspace's projects with your level on each, to grant on them too |
+| `listResourceAccessDenials` | `GET /denials` | The members denied access, when and by whom, and whether you can lift each denial |
+| `createResourceAccessDenial` | `POST /denials` | Deny a member |
+| `deleteResourceAccessDenial` | `DELETE /denials/{principal_id}` | Lift a denial |
+| `previewCreateResourceAccessDenial` | `GET /denials:previewCreate?principal_id=…` | Whether the member can be denied, and the levels they would lose |
+| `previewDeleteResourceAccessDenial` | `GET /denials/{principal_id}:previewDelete` | The member's access after the denial is lifted |
+| `listResourceAccessDenialCandidates` | `GET /denial-candidates` | The team's members, each with whether they can be denied here |
+| `setResourceGeneralAccess` | `PUT /general-access` | Set what every member gets |
+| `previewResourceGeneralAccess` | `GET /general-access:preview?mode=…` | Who would newly gain access, and the levels kept |
+| `createResourceInheritanceOptOut` | `POST /inheritance-opt-outs` | Projects only: the subject stops getting this project's access from the workspace |
+| `deleteResourceInheritanceOptOut` | `DELETE /inheritance-opt-outs/{subject_kind}/{subject_id}` | Undo it: the subject gets the workspace's access again |
+
+### Type-specific operations
+
+`summary.supports` says which of these apply, so you need not hard-code types:
+
+- `grant_projects`: only workspaces have `listResourceAccessGrantProjects`. Other types answer `422 UNSUPPORTED_RESOURCE_TYPE`.
+- `inheritance_opt_out`: only projects have the two inheritance operations. Other types answer `422 INHERIT_NOT_SUPPORTED`.
+- `scope` on a grant: only for workspaces (see [Workspace grants](#workspace-grants)).
+- A project's general access cannot be higher than its workspace's (`409 GENERAL_LEVEL_ABOVE_PARENT`).
+
+## Who may call what
+
+| Operations | You need |
+|---|---|
+| Summary, grants list, `explainResourceAccess` for yourself | To be able to view the resource |
+| `listResourceAccessMembers` with `verdict=cannot`, `listResourceAccessDenials`, `explainResourceAccess` for someone else | To view the resource, and to be able to share it or view access groups |
+| Grant, change, remove, batch, grant candidates, grant projects | To be able to share the resource. You can only grant levels you hold, and lowering someone's level needs a strictly higher level than theirs (owners and admins excepted) |
+| Inheritance opt-out and restore | To be able to share the resource, and to be the owner or an admin or hold a strictly higher level than the one inherited |
+| Deny, lift, denial previews and candidates | To be able to share the resource, or to manage members' access scopes |
+| `setResourceGeneralAccess`, `previewResourceGeneralAccess` | To be the team owner or an admin |
+
+`summary.caller` tells you up front what you can do here: `can_manage`, `can_edit_general`, `can_view_denied` and `grantable_levels`. Changes that affect what an admin can do follow the rules in [Protecting admins](/features/memorylake/api-reference/access-control/overview#protecting-admins).
+
+## Give someone access
+
+Find who can get the level, then grant it:
+
+```bash
+# 1. Who can be granted write here?
+curl 'https://app.memorylake.ai/openapi/platform/v1/teams/<team>/access/resources/memorylake:project/<project_id>/grant-candidates?level=write' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+
+# 2. Grant it
+curl -X POST 'https://app.memorylake.ai/openapi/platform/v1/teams/<team>/access/resources/memorylake:project/<project_id>/grants' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 2f6c1f0e-8f5a-4f39-9a7e-2b1c3d4e5f60' \
+  -d '{
+    "subject_kind": "person",
+    "subject_id": "<principal_id>",
+    "level": "write",
+    "reason": "Joins the project team",
+    "notify": true
+  }'
+```
+
+The answer is `201` with `Location` set to the grant's address, and `data` holds the new row (`grant`), how many emails were sent (`notified`), whether the instance was added to the subject's access scope (`scope_expanded`) and the new `summary`.
+
+Request fields:
+
+| Field | Meaning |
+|---|---|
+| `subject_kind`, `subject_id` | Who gets the level |
+| `level` | `read`, `write` or `manage` |
+| `scope` | Workspaces only: `workspace_only` or `workspace_all`. Default `workspace_all`. See [Workspace grants](#workspace-grants) |
+| `reason` | Optional. Why; recorded in the audit log |
+| `notify` | Email the person granted. Default `false` |
+| `note`, `note_to_grantee` | An optional note (at most 500 characters) for the audit log; with `note_to_grantee`, it is also put in the email |
+| `expand_scope` | When the subject's access scope does not include this resource, also add it. Without it the grant is refused with `409 NEEDS_SCOPE_EXPAND`. Only owners, admins and callers outranking the subject may set it |
+
+A grant only raises. Granting the level the subject already has, or a lower one, is refused with `409 TARGET_TIER_NOT_LOWER`; to change a level use `updateResourceAccessGrant`. A batch (`subjects`, at most 200, each `{subject_kind, subject_id}`) judges every subject on its own and rolls nothing back: it answers `200` with `succeeded` and `failed`, each failure carrying the `code` it would have got alone.
+
+### Workspace grants
+
+A grant on a workspace says how far it reaches:
+
+| `scope` | What the subject gets |
+|---|---|
+| `workspace_all` | The workspace and all its content: current and future projects, and the documents that inherit access from them. This is the default when you leave `scope` out |
+| `workspace_only` | The workspace only, not its projects or documents |
+
+`listResourceAccessGrantCandidates` returns the scopes you may choose from for that level in `scope_options` (first page only). `updateResourceAccessGrant` changes the level and keeps the scope.
+
+## Change or remove a level
+
+`updateResourceAccessGrant` takes `{level, reason}` and moves the level up or down. Sending the current level changes nothing. The last person who can manage the resource cannot be lowered (`409 LAST_MANAGER`).
+
+`deleteResourceAccessGrant` removes the levels granted on this resource. `reason` and `note` go in the query string. It does not touch what the primary group, another access group or the workspace gives: call `previewDeleteResourceAccessGrant` first to see what the subject keeps. Removing an access group that holds no level of its own here takes the resource out of the group's access scope instead, as the console's remove button does.
+
+## Deny a member
+
+`createResourceAccessDenial` takes `{principal_id, reason, note}`. The member then cannot access the resource whatever else gives them access, and `data.lost_grants` lists the levels they lost. Call `previewCreateResourceAccessDenial` first: `deniable` and `deny_blocked` tell you whether it is allowed. The owner, admins and you yourself cannot be denied (`409`).
+
+`deleteResourceAccessDenial` lifts it. When the denial was set in the member's access scope rather than here, it is refused with `409 DENY_LIFT_ELSEWHERE`: lift it there, see [Manage Access Scopes](/features/memorylake/api-reference/access-control/manage-access-scope).
+
+## Set what every member gets
+
+`setResourceGeneralAccess` takes `{mode, level, reason}`, with `mode` `team_default`. When access was narrowed earlier, some members kept their level; `remove_kept: true` removes those too, or only the ones in `remove_kept_ids` (at most 1,000). `previewResourceGeneralAccess` shows who would newly gain access first.
+
+This is the one write here that takes `If-Match` (see below).
+
+## Paging
+
+Lists take `page_size` (default 20, at most 100) and `continuation_token`. Pass the `continuation_token` of one page to get the next; the last page has none. `listResourceAccessGrants`, `listResourceAccessMembers`, `listResourceAccessDenials` and `previewResourceGeneralAccess` also accept `page` (1-based) instead of a token, and return `total`.
+
+## Retries and idempotency
+
+| Case | What to do |
+|---|---|
+| General access | `getResourceAccessSummary` returns an `ETag` header, also in `data.etag`. Send it in `If-Match` on `setResourceGeneralAccess`. If the general access changed in the meantime the write is refused with `412 PRECONDITION_FAILED` and nothing changes: read the summary again, decide again, retry with the new value. Without `If-Match` the write overwrites. |
+| Two changes to the same member at once | One may be refused with `409 CONCURRENT_MODIFICATION`. Read the grants again and retry. |
+| `POST` writes (grant, batch, deny, inheritance opt-out) | Send an `Idempotency-Key` (a UUID per logical change). Retrying with the same key within 24 hours returns the first result again, with `Idempotency-Replayed: true`. The same key with a different body is refused with `422 INVALID_ARGUMENT`; while the first call is still running a retry gets `409 STATE_NOT_READY`: wait and retry. |
+| `PATCH`, `PUT` | Safe to repeat: sending the same value again changes nothing. |
+| `DELETE` | A repeat answers `404` (`SCOPE_GRANT_NOT_PRESENT`, `SCOPE_EXCLUSION_NOT_PRESENT` or `INHERIT_NOT_OPTED_OUT`): treat it as done. |
+| `429`, `500`, `503` | Retry with backoff. Keep the same `Idempotency-Key`. `501` will not succeed on retry. |
+
+All other `4xx` answers will not succeed on retry: change the request or the permissions first.
+
+## Errors
+
+Errors use the usual envelope, with the real HTTP status and an `error_code`. Codes you may see here, beyond the ones every operation can return (see [Errors](/features/memorylake/api-reference/errors)):
+
+| Status | Codes |
+|---|---|
+| `403` | `PERMISSION_DENIED`, `OWNER_OR_ADMIN_ONLY`, `GRANTOR_DOES_NOT_HOLD_PACKAGE`, `GRANTOR_CANNOT_ASSIGN_INSTANCE`, `GRANTOR_TIER_TOO_LOW`, `SCOPE_EXPAND_FORBIDDEN`, `API_KEY_READ_ONLY`, `CREDENTIAL_CONSTRAINT_REQUIRED` |
+| `404` | `SUBJECT_NOT_FOUND` (the subject in the path), `PRINCIPAL_NOT_MEMBER`, `SCOPE_GRANT_NOT_PRESENT`, `SCOPE_EXCLUSION_NOT_PRESENT`, `INHERIT_NOT_OPTED_OUT`, `INHERIT_NOT_PRESENT`, or a type or resource that does not exist |
+| `409` | `TARGET_TIER_NOT_LOWER`, `TARGET_NOT_LOWER`, `LAST_MANAGER`, `NEEDS_SCOPE_EXPAND`, `SCOPE_EXCLUSION_ALREADY_PRESENT`, `SCOPE_EXCLUSION_CONFLICTS_GRANT`, `DENY_SELF`, `DENY_ADMIN`, `EXCLUSION_NOT_ALLOWED_ON_OWNER`, `DENY_LIFT_ELSEWHERE`, `GENERAL_LEVEL_ABOVE_PARENT`, `GENERAL_MODE_PARENT_CLOSED`, `GRANT_ROLE_CANNOT_VIEW`, `PKG_WILDCARD_INSTANCE`, `GROUP_DIRECTION_EXCLUDE`, `CONCURRENT_MODIFICATION`, `STATE_NOT_READY` (the same `Idempotency-Key` is still being processed) |
+| `412` | `PRECONDITION_FAILED` (`If-Match` on the general access) |
+| `422` | `INVALID_PARAMETER`, `INVALID_ARGUMENT` (an `Idempotency-Key` reused with a different body), `ACCESS_LEVEL_INVALID`, `ACCESS_MODE_INVALID`, `ACCESS_MODE_MEMBERS_ONLY_RETIRED`, `BATCH_TOO_LARGE`, `SCOPE_UNSUPPORTED_SUBJECT_KIND`, `UNSUPPORTED_RESOURCE_TYPE`, `INHERIT_NOT_SUPPORTED`, `GENERAL_LEVEL_NOT_APPLICABLE`, `SUBJECT_NOT_FOUND` (a subject named in the body) |
+| `500` | `WRITE_FAILED`: retry later |
+| `501` | `NOT_IMPLEMENTED`: the type cannot be managed here yet |
+| `503` | `PKG_CHILD_LIST_UNAVAILABLE`, `INHERIT_PARENT_UNKNOWN`, `CANDIDATES_UNAVAILABLE`: retry later |
+
+Handle failures by `error_code`, never by `message`.
+
+## Calling with an API key
+
+The nine writes (grant, batch, change, remove, deny, lift, general access, opt out, restore) are sensitive operations. For an API key:
+
+- The key acts as the member who created it: the checks above, and `summary.caller`, are worked out for that member.
+- A read-only key cannot make these writes (`403 API_KEY_READ_ONLY`).
+- Depending on how your deployment is set up, a key may need three restrictions before it can make sensitive changes: an allowlist of source IP addresses, an expiry date, and these operations granted to it as sensitive. A key without them is refused with `403 CREDENTIAL_CONSTRAINT_REQUIRED`, and `data.details` names what is missing. Add them to the key in the console.
+- Confirming your identity and the impersonation rules apply only to people signed in to the console, never to API keys. `summary.caller.writes_blocked_reason` is therefore always empty for a key.
+- With `notify`, the email names the key's member as the one who granted access.

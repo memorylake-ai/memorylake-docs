@@ -4,7 +4,7 @@ description: "Revokes a pending invitation; its email link stops working"
 ---
 
 ```
-DELETE /openapi/memorylake/admin/v1/invitations/{id}
+DELETE /openapi/memorylake/admin/v1/invitations/{invitation_id}
 ```
 
 Revokes a pending invitation; its email link stops working. Accepted invitations cannot be revoked — remove the member instead.
@@ -15,7 +15,7 @@ Revokes a pending invitation; its email link stops working. Accepted invitations
 
 ### Path Parameters
 
-<ParamField path="id" type="string" required>
+<ParamField path="invitation_id" type="string" required>
 Identifier of the invitation
 </ParamField>
 
@@ -27,7 +27,7 @@ Optional. Retrying with the same value replays the first result.
 
 <RequestExample>
 ```bash cURL
-curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/invitations/9d971b8b5813eb1ecceec31354c101b4' \
+curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/invitations/e74e3bf1515a9bfd35243f1ec9d3a108' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
 ```

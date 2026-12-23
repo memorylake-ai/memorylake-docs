@@ -1,0 +1,90 @@
+---
+title: "List API Key Transfer Candidates"
+description: "For a key whose creator has left the team: the active members of the team who can take it over (owner, admins and virtual members included; suspended members are not), at most 50 by display name"
+---
+
+```
+GET /openapi/memorylake/admin/v1/api-keys/{api_key_id}/transfer-candidates
+```
+
+For a key whose creator has left the team: the active members of the team who can take it over (owner, admins and virtual members included; suspended members are not), at most 50 by display name. Refused like [Transfer API Key](/features/memorylake/api-reference/api-keys/transfer-api-key) when the key cannot be transferred.
+
+<Note>
+**Permission required:** `service_account:update` (all keys)
+</Note>
+
+### Path Parameters
+
+<ParamField path="api_key_id" type="string" required>
+Identifier of the API key
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="q" type="string">
+Free-text search: case-insensitive match on the member's display name
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/3cb596b9ffbfced70da393d199e32e50/transfer-candidates' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="API Key Transfer Candidates object">
+  <ResponseField name="items" type="array">
+  At most 50, by display name; narrow with q
+  <Expandable title="API Key Transfer Candidate object">
+    <ResponseField name="display_name" type="string">Display name of the member</ResponseField>
+    <ResponseField name="is_self" type="boolean">true when this member is the caller</ResponseField>
+    <ResponseField name="member_type" type="string">human = joined via invitation, virtual = managed identity created by an owner/admin</ResponseField>
+    <ResponseField name="principal_id" type="string">principal_id of the member (see GET /members); send it as to_principal_id</ResponseField>
+    <ResponseField name="role" type="string">Primary role in this team, as in `role`</ResponseField>
+    <ResponseField name="label_key" type="string">For a preset primary group: the translation key of its display name (as `label_key` in [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups)). Omitted for a custom one.</ResponseField>
+    <ResponseField name="role_label" type="string">For a custom primary group: its display name. Omitted for a preset one.</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="total" type="integer">Number of members matching, which can exceed the items returned</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "display_name": "Alice",
+        "is_self": true,
+        "member_type": "human",
+        "principal_id": "524cc7c49fd28a3e40046e42c86a80ad",
+        "role": "tenant_member",
+        "label_key": "example",
+        "role_label": "example"
+      }
+    ],
+    "total": 1
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `404` | The resource does not exist |
+| `409` | The request conflicts with the current state, e.g. a duplicate or a limit reached |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |

@@ -7,11 +7,15 @@ description: "Creates an access group"
 POST /openapi/memorylake/admin/v1/access-groups
 ```
 
-Creates an access group. Its permissions come from an optional base — a role (base_role_key) or another access group (base_access_group_id), fixed at creation — plus its own permission list. Only an owner or admin may create a group based on tenant_admin. A team has at most 200 access groups.
+Creates an access group. Its permissions come from an optional base — a role (base_role_key) or another access group (base_access_group_id), fixed at creation — plus its own permission list. Only an owner or admin may create a group based on tenant_admin. A team has at most 200 access groups. Names are unique within a team across primary and other groups, ignoring case: a name already taken is refused with 409 ALREADY_EXISTS (data.field name).
+
+Primary groups: with primary: true, creates a primary group (owner only). It takes base_role_key only — tenant_admin, tenant_member or a custom primary group, whose permission rules are copied in; base_access_group_id and permissions are refused (400). Give it permissions with permission rules (subject_type group).
 
 <Note>
-**Permission required:** `access_group:manage`
+**Permission required:** depends on what you send:
 
+- When `primary` is not true: `access_group:manage`
+- When `primary` is true (a primary group: what used to be a custom primary group): `policy:custom_role_manage`
 - Changes that give someone an admin role, or that reduce what an admin can reach, also require the team owner or an admin.
 </Note>
 
@@ -32,7 +36,7 @@ Optional, exclusive with base_role_key. The group grants everything this access 
 </ParamField>
 
 <ParamField body="base_role_key" type="string">
-Optional. The group grants everything this role grants. Granting tenant_admin needs an owner or admin. One of: `tenant_member`, `tenant_admin`.
+Optional. Other groups: tenant_member or tenant_admin; the group grants everything that group grants (tenant_admin needs an owner or admin). Primary groups: tenant_admin, tenant_member or a custom primary group of this team, whose permission rules are copied into the new group (later changes to either do not affect the other); the owner group cannot be a base
 </ParamField>
 
 <ParamField body="description" type="string">
@@ -45,6 +49,10 @@ Optional permissions on top of the base
   <ParamField body="permissions[].action" type="string" required>Action</ParamField>
   <ParamField body="permissions[].resource_type" type="string" required>Resource type (see GET /permission-catalog?grantable_to=access_group)</ParamField>
 </Expandable>
+</ParamField>
+
+<ParamField body="primary" type="boolean">
+Optional. true creates a primary group: members are put in it through their role, and it takes base_role_key only (its permissions are then permission rules with subject_type group). Only the team owner may create one
 </ParamField>
 
 <RequestExample>
@@ -63,7 +71,8 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-group
         "action": "example",
         "resource_type": "example"
       }
-    ]
+    ],
+    "primary": false
   }'
 ```
 </RequestExample>
@@ -74,22 +83,64 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-group
 <Expandable title="Access Group object">
   <ResponseField name="created_at" type="integer">Unix seconds</ResponseField>
   <ResponseField name="created_by" type="string">principal_id of the creator</ResponseField>
-  <ResponseField name="group_id" type="string">Identifier</ResponseField>
+  <ResponseField name="group_id" type="string">Identifier. For a primary group it is the value the role field of members, invitations and virtual members takes (tenant_owner, tenant_admin, tenant_member or a custom key)</ResponseField>
+  <ResponseField name="kind" type="string">preset: one of the three groups every team has (owner, admin, member); they cannot be renamed, changed or deleted. custom: made by the team or by an app's template</ResponseField>
   <ResponseField name="member_count" type="integer">Number of members</ResponseField>
   <ResponseField name="name" type="string">Display name</ResponseField>
   <ResponseField name="permissions" type="array">
-  Permissions the group grants on top of its base role or base group
+  Permissions the group grants on top of its base role or base group. Always empty on primary groups (see role_permissions)
   <Expandable title="Access Group Permission object">
     <ResponseField name="action" type="string">Action</ResponseField>
     <ResponseField name="resource_type" type="string">Resource type (see GET /permission-catalog?grantable_to=access_group)</ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="primary" type="boolean">A primary group says what a member is in the team: every member belongs to exactly one, set through the member's role (not by adding members to the group). The three preset groups are primary. Other groups can be joined freely, any number of them</ResponseField>
+  <ResponseField name="resource" type="string">Full identifier of this object in the permission service, &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;. Pass it unchanged as resource to the access check; do not build it yourself</ResponseField>
   <ResponseField name="updated_at" type="integer">Unix seconds</ResponseField>
+  <ResponseField name="actions" type="object">
+  In [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with type: what you may do with the group
+  <Expandable title="Access Group Actions object">
+    <ResponseField name="add_members" type="boolean">Other groups: may add members</ResponseField>
+    <ResponseField name="delete" type="boolean">May delete the group</ResponseField>
+    <ResponseField name="edit_access_scope" type="boolean">Primary groups: may change the group's access scope</ResponseField>
+    <ResponseField name="edit_permissions" type="boolean">May change the group's permissions (primary groups: its permission rules)</ResponseField>
+    <ResponseField name="rename" type="boolean">May rename the group and change its description</ResponseField>
+    <ResponseField name="can_be_base" type="object">
+    Preset primary groups: whether you may create a primary group based on this one
+    <Expandable title="Access Group Gate State object">
+      <ResponseField name="allowed" type="boolean">Whether it is allowed</ResponseField>
+      <ResponseField name="reason" type="string">Why not: no_preset, owner_only, no_permission or team_roles_managed_by_app</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="delete_reason" type="string">Primary groups, when delete is false: builtin, owner_only, managed_by_app or team_roles_managed_by_app</ResponseField>
+    <ResponseField name="reason" type="string">Why the group itself cannot be changed: builtin (a preset group), managed_by_app (an app maintains it), team_roles_managed_by_app (this team's primary groups are maintained by its app). Absent when the group can be changed and only a permission of yours is missing</ResponseField>
+    <ResponseField name="scope_reason" type="string">Primary groups, when edit_access_scope is false: owner_only (only the owner may change the admin group's access scope), managed_by_app or team_roles_managed_by_app</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="admin_grant_only" type="boolean">Primary groups only: the group is admin-level, so only the team owner may put someone in it, and virtual members cannot be in it</ResponseField>
+  <ResponseField name="assignable" type="boolean">Primary groups only: whether member and invitation writes accept this group as a role at all — the same for every caller (the owner group never is)</ResponseField>
   <ResponseField name="base_access_group_id" type="string">The group grants everything this other access group grants. Fixed at creation.</ResponseField>
-  <ResponseField name="base_role_key" type="string">The group grants everything this role grants (tenant_member or tenant_admin). Fixed at creation.</ResponseField>
+  <ResponseField name="base_label_key" type="string">Custom primary groups in [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with type: when base_role_key is a preset group, a stable key for its display name</ResponseField>
+  <ResponseField name="base_name" type="string">Custom primary groups in [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with type: the name of the group named by base_role_key, when it is a custom group</ResponseField>
+  <ResponseField name="base_role_key" type="string">Other groups: the group grants everything this primary group grants (tenant_member or tenant_admin). Primary groups: the group whose permission rules were copied into this one when it was created. Fixed at creation.</ResponseField>
+  <ResponseField name="caller_can_assign" type="boolean">Primary groups in [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) only: whether you yourself may put someone in this group through a role change or an invitation</ResponseField>
+  <ResponseField name="denied_resource_count" type="integer">Other groups in [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with type, when denies: resources the group denies its members</ResponseField>
+  <ResponseField name="denies" type="boolean">Other groups in [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with type: true for a group that denies its members resources instead of granting them</ResponseField>
   <ResponseField name="description" type="string">Description</ResponseField>
+  <ResponseField name="granted_resource_count" type="integer">Other groups in [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with type: resources granted to the group on this platform</ResponseField>
+  <ResponseField name="label_key" type="string">Preset groups only: a stable key for the display name (for example rbac.role.tenant_admin.label), for clients that show it in their own language</ResponseField>
+  <ResponseField name="managed_by_app_id" type="string">Set when an app maintains this group (its team was created by that app and the group comes from the app's template): it cannot be renamed, changed or deleted in the team</ResponseField>
+  <ResponseField name="managed_by_app_name" type="string">With managed_by_app_id, in [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with type: the app's display name, in the language of Accept-Language</ResponseField>
+  <ResponseField name="role_permissions" type="array">
+  Primary groups in [Get Access Group](/features/memorylake/api-reference/access-control/get-access-group), [Create Access Group](/features/memorylake/api-reference/access-control/create-access-group) and [Update Access Group](/features/memorylake/api-reference/access-control/update-access-group) only, and only to callers holding policy:manage on tenant:policy: every permission the group grants, with its source. Change them with permission rules (subject_type group)
+  <Expandable title="Role Permission object">
+    <ResponseField name="permission" type="string">Permission, as &lt;resource_type&gt;:&lt;action&gt; (e.g. memorylake:project:project:read)</ResponseField>
+    <ResponseField name="source" type="string">built_in: part of a preset group's definition. base_role: the group it was created from grants it too. role_rule: granted only by this group's own permission rules.</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="scope_mode" type="string">Primary groups in [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with type: the reach of the group's access scope — always_all (the owner group), all, or only (selected instances, see scope_summary)</ResponseField>
   <ResponseField name="scope_summary" type="array">
-  Instances the group gives access to, counted per resource type
+  Instances the group gives access to, counted per resource type. Primary groups in [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with type: the instances its access scope selects, per resource type (when scope_mode is only)
   <Expandable title="Access Group Scope Count object">
     <ResponseField name="instance_count" type="integer">Instances of this type the group gives its members access to</ResponseField>
     <ResponseField name="resource_type" type="string">Resource type</ResponseField>
@@ -107,6 +158,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-group
     "created_at": 1760000000,
     "created_by": "example",
     "group_id": "6f8976043c3a1d0040a5853315a3c843",
+    "kind": "preset",
     "member_count": 1,
     "name": "Example name",
     "permissions": [
@@ -115,10 +167,44 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-group
         "resource_type": "example"
       }
     ],
+    "primary": false,
+    "resource": "example",
     "updated_at": 1760000000,
+    "actions": {
+      "add_members": false,
+      "delete": false,
+      "edit_access_scope": false,
+      "edit_permissions": false,
+      "rename": false,
+      "can_be_base": {
+        "allowed": false,
+        "reason": "example"
+      },
+      "delete_reason": "example",
+      "reason": "builtin",
+      "scope_reason": "example"
+    },
+    "admin_grant_only": false,
+    "assignable": false,
     "base_access_group_id": "d62d704744ca464eeee07a49ef8c2877",
+    "base_label_key": "example",
+    "base_name": "Example base",
     "base_role_key": "tenant_member",
+    "caller_can_assign": false,
+    "denied_resource_count": 1,
+    "denies": false,
     "description": "Example description",
+    "granted_resource_count": 1,
+    "label_key": "example",
+    "managed_by_app_id": "efdaeb71c0d7f0738592171e50b2dfc0",
+    "managed_by_app_name": "Example managed by app",
+    "role_permissions": [
+      {
+        "permission": "example",
+        "source": "built_in"
+      }
+    ],
+    "scope_mode": "always_all",
     "scope_summary": [
       {
         "instance_count": 1,

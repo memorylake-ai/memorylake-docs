@@ -1,0 +1,104 @@
+---
+title: "调入主组"
+description: "把成员从当前主组调入该主组（每位成员只在一个主组中）"
+---
+
+```
+POST /openapi/memorylake/admin/v1/access-groups/{group_id}/members:move
+```
+
+把成员从当前主组调入该主组（每位成员只在一个主组中）。全部成功或全部不生效：其中任一成员不能调入时，不会调入任何人，`data.principal_ids` 会指明是谁。不能调入的情况有：级别不低于您（403 `MEMBER_NOT_BELOW_CALLER`）；该组是管理员级而您不是所有者（403 `ROLE_REQUIRES_OWNER`）；把虚拟成员调入管理员级的组（400 `ROLE_NOT_FOR_VIRTUAL_MEMBER`）；成员是所有者（409 `STATE_NOT_READY`）；或在您读取之后有人更改了其主组（409 `ROLE_VERSION_CONFLICT`）。已在该组的成员保持不变。
+
+<Note>
+**所需权限：** `member:change_role`
+</Note>
+
+### 路径参数
+
+<ParamField path="group_id" type="string" required>
+某个主组的 `group_id`
+</ParamField>
+
+### 请求头
+
+<ParamField header="Idempotency-Key" type="string">
+可选。使用相同值重试会重放首次结果。
+</ParamField>
+
+### 请求体
+
+<ParamField body="items" type="array" required>
+要调入的成员。全部成功或全部不生效：其中任一成员不能调入时，不会调入任何人
+<Expandable title="Access Group Move Member 对象">
+  <ParamField body="items[].principal_id" type="string" required>成员</ParamField>
+  <ParamField body="items[].version" type="string">可选：[列出可调入主组的成员](/zh/features/memorylake/api-reference/access-control/list-access-group-move-candidates)返回的 `role_version`。不再匹配时不会调入任何人（409 `ROLE_VERSION_CONFLICT`，`data.principal_ids` 指明是谁）</ParamField>
+</Expandable>
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups/7013fb5c15cfb29411f040967354b8a3/members:move' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "items": [
+      {
+        "principal_id": "5da1acfd039c64bc9c37f399c1e2ea2b",
+        "version": "example"
+      }
+    ]
+  }'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Access Group Moved List 对象">
+  <ResponseField name="items" type="array">
+  当前页的条目列表
+  <Expandable title="Access Group Moved 对象">
+    <ResponseField name="from_group_id" type="string">已离开的主组</ResponseField>
+    <ResponseField name="principal_id" type="string">成员</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="continuation_token" type="string">用于获取下一页的令牌；最后一页不返回</ResponseField>
+  <ResponseField name="total" type="integer">所有分页中符合筛选条件的条目总数；无法获取计数时省略</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "items": [
+      {
+        "from_group_id": "710639c7c456c23e726d55a4999a8a6d",
+        "principal_id": "23b6d58cd1197cdc04079711a3223416"
+      }
+    ],
+    "continuation_token": "eyJvZmZzZXQiOjIwfQ",
+    "total": 1
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `400` | 参数或请求体无效 |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `404` | 资源不存在 |
+| `409` | 请求与当前状态冲突，例如重复或已达上限 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |
+| `503` | 暂时不可用，请稍后重试 |

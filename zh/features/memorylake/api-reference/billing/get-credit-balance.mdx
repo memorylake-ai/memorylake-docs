@@ -34,7 +34,15 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
     <ResponseField name="expires_at" type="integer">额度桶的过期时间，Unix 秒级时间戳；`one_time` 及已过期的订阅额度桶不返回此字段</ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="has_billing_portal" type="boolean">`true` = 团队在支付服务商处有客户，可以打开服务商的账单门户</ResponseField>
+  <ResponseField name="quota" type="integer">一次性额度桶，以内部额度单位计（tokens 由此换算）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
+  <ResponseField name="subscription_quota" type="integer">订阅额度桶，以内部额度单位计，为存储值——即使已过 `expires_at` 也照常返回（tokens 数字把已过期的桶计为 0）。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
+  <ResponseField name="subscription_quota_expire_at" type="integer">订阅额度桶的过期时间，Unix 秒级时间戳，为存储值（0 = 无）；已过期时也照常返回</ResponseField>
+  <ResponseField name="subscription_used_quota" type="integer">当前订阅发放额度中已使用的部分，以内部额度单位计。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
   <ResponseField name="unlimited" type="boolean">true 表示用量不从余额中扣除（`billing_mode` 为 `metering_only`）</ResponseField>
+  <ResponseField name="subscription_used_tokens" type="integer">从当前订阅额度中消耗的 tokens；仅团队范围返回</ResponseField>
+  <ResponseField name="used_scope" type="string">`used_tokens` 统计的是谁的用量：team 为整个团队（`usage:view_all`）；self 为调用方本人在该团队的用量（仅 `usage:view_self`）。没有用量权限时不返回</ResponseField>
+  <ResponseField name="used_tokens" type="integer">至今消耗的 tokens：团队总量（订阅与一次性额度）；`used_scope` 为 self 时为调用方本人的用量</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -53,7 +61,15 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
         "expires_at": 1760000000
       }
     ],
-    "unlimited": false
+    "has_billing_portal": true,
+    "quota": 1,
+    "subscription_quota": 1,
+    "subscription_quota_expire_at": 1760000000,
+    "subscription_used_quota": 1,
+    "unlimited": false,
+    "subscription_used_tokens": 1200000,
+    "used_scope": "team",
+    "used_tokens": 1200000
   }
 }
 ```

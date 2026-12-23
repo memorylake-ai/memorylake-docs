@@ -9,16 +9,18 @@ POST /openapi/memorylake/admin/v1/access-groups/{group_id}/members
 
 Adds up to 200 members to an access group in one call, all or nothing: an id that is not a member of your team adds nobody (404). Adding someone already in the group is not an error. Only an owner or admin may add members to a group based on tenant_admin.
 
+Primary groups: not available (409): put a member in a primary group by changing their role.
+
 <Note>
 **Permission required:** `access_group:manage`
 
-- Changes that give someone an admin role, or that reduce what an admin can reach, also require the team owner or an admin.
+- When the group confers the tenant_admin baseline: team owner only
 </Note>
 
 ### Path Parameters
 
 <ParamField path="group_id" type="string" required>
-Identifier
+Identifier. For a primary group it is the value the role field of members, invitations and virtual members takes (tenant_owner, tenant_admin, tenant_member or a custom key)
 </ParamField>
 
 ### Headers

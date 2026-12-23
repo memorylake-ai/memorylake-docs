@@ -7,7 +7,9 @@ description: "Permanently dissolves this org team; it cannot be undone"
 DELETE /openapi/memorylake/admin/v1/team
 ```
 
-Permanently dissolves this org team; it cannot be undone. All team API keys, including the key used for this request, stop working immediately, and every member loses access to the team. A paid subscription is cancelled immediately before deletion, without a refund for the current period; if the cancellation fails the team is left untouched (409). Personal teams cannot be deleted. No Idempotency-Key: once the team is gone, this key is rejected (401) before any replay — a retry answering 401, or [Get Team](/features/memorylake/api-reference/team/get-team) answering 401, means the team was deleted. A 500 that says the subscription was already cancelled can be retried.
+Permanently dissolves this org team; it cannot be undone. All team API keys, including the key used for this request, stop working immediately, and every member loses access to the team. A paid subscription is cancelled immediately before deletion, without a refund for the current period; if the cancellation fails the team is left untouched (409). Personal teams cannot be deleted; a disabled team can. An optional body \{confirm_name\} must then equal the team name (400 otherwise, nothing deleted). No Idempotency-Key: once the team is gone, this key is rejected (401) before any replay — a retry answering 401, or [Get Team](/features/memorylake/api-reference/team/get-team) answering 401, means the team was deleted. A 500 that says the subscription was already cancelled can be retried.
+
+**Deferred execution:** on deployments that defer irreversible operations, this request answers 202 Accepted instead of running: the operation is recorded as pending and takes effect at `effective_at` (24 hours later by default) unless someone allowed to perform it cancels it first (`POST /openapi/platform/v1/teams/{team}/deferred-operations/{deferred_operation_id}:cancel`). The team's owner and admins are notified. Resubmitting the same request while it is pending returns the pending one; a request with different parameters answers 409 until it is canceled. When it runs, the request is checked again — the requester must still be a member with this permission and the credential must still be valid — otherwise it is marked failed. The `Location` header and `data.links` point at the pending operation.
 
 <Warning>
 **High-risk operation.** It takes effect immediately. Read what it changes, above, before you call it.
@@ -17,10 +19,20 @@ Permanently dissolves this org team; it cannot be undone. All team API keys, inc
 **Permission required:** team owner only
 </Note>
 
+### Request Body
+
+<ParamField body="confirm_name" type="string">
+Optional: the team's name, typed by a person to confirm. When sent it must equal the team name (surrounding spaces ignored, case-sensitive), otherwise nothing is deleted and the answer is 400 with data.field = confirm_name.
+</ParamField>
+
 <RequestExample>
 ```bash cURL
 curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/team' \
-  -H 'Authorization: Bearer sk_xxxxxx'
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "confirm_name": "Example confirm"
+  }'
 ```
 </RequestExample>
 
@@ -57,5 +69,6 @@ Errors answer with `success: false`, a `message` and an `error_code`. See [Error
 | `401` | The API key is missing, invalid, disabled or expired |
 | `403` | The key is not allowed to do this |
 | `409` | The request conflicts with the current state, e.g. a duplicate or a limit reached |
+| `422` | The body or a parameter failed validation |
 | `429` | Too many requests. Wait for the time in `Retry-After` |
 | `500` | Server-side error |

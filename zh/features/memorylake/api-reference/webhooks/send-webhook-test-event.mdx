@@ -4,7 +4,7 @@ description: "向接收地址排队发送一个 `webhook.test` 事件，Webhook 
 ---
 
 ```
-POST /openapi/memorylake/admin/v1/webhooks/{webhook_id}/test
+POST /openapi/memorylake/admin/v1/webhooks/{webhook_id}:test
 ```
 
 向接收地址排队发送一个 `webhook.test` 事件，Webhook 停用时也可以发送。只发送一次（不重试），也不计入连续失败自动停用的判断；可用[获取投递记录](/zh/features/memorylake/api-reference/webhooks/get-webhook-delivery)查看结果。
@@ -19,10 +19,17 @@ POST /openapi/memorylake/admin/v1/webhooks/{webhook_id}/test
 Webhook 的标识
 </ParamField>
 
+### 请求头
+
+<ParamField header="Idempotency-Key" type="string">
+可选。用相同的值重试会重放第一次的结果，而不会重复执行。
+</ParamField>
+
 <RequestExample>
 ```bash cURL
-curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/16522a01eaa7b9feef48caafb0b487a5/test' \
-  -H 'Authorization: Bearer sk_xxxxxx'
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/16522a01eaa7b9feef48caafb0b487a5:test' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
 ```
 </RequestExample>
 

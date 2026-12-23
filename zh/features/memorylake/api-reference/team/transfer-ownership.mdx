@@ -1,13 +1,15 @@
 ---
 title: "转让所有权"
-description: "将此组织团队的所有权转让给另一名活跃的真人成员（不能是 API Key，也不能是虚拟成员）"
+description: "把此组织团队的所有权转让给另一名活跃的真人成员（不能是 API Key，也不能是虚拟成员）"
 ---
 
 ```
-POST /openapi/memorylake/admin/v1/team/transfer-ownership
+POST /openapi/memorylake/admin/v1/team:transferOwnership
 ```
 
-将此组织团队的所有权转让给另一名活跃的真人成员（不能是 API Key，也不能是虚拟成员）。转让后，调用方成为管理员，不能再执行仅限所有者的操作，包括本操作。新所有者自己的访问范围设置会被清除：所有者可访问全部内容。用同一个 `Idempotency-Key` 重试只会向同一调用方重放首次结果，其他人会被拒绝。同一团队已有转让正在进行时返回 409，请重试。
+把此组织团队的所有权转让给另一名活跃的真人成员（不能是 API Key，也不能是虚拟成员）。转让后调用方成为管理员，不能再执行仅所有者可做的操作，包括本操作。新所有者自己的访问范围设置会被清除：所有者可访问一切。用同一个 `Idempotency-Key` 重试只对同一调用方重放首次结果；其他人会被拒绝。同一团队另有转让正在进行时返回 409，请重试。可选的 `confirm_email` 必须与新所有者的邮箱一致（否则返回 400，不做任何更改）。
+
+**延迟执行：**在对不可撤销操作启用延迟执行的部署上，此请求不会立即执行，而是返回 202 Accepted：该操作被记录为待执行，并在 `effective_at`（默认 24 小时后）生效，除非有权执行它的人先将其取消（`POST /openapi/platform/v1/teams/{team}/deferred-operations/{deferred_operation_id}:cancel`）。团队的所有者与管理员会收到通知。待执行期间重复提交相同请求会返回该待执行操作；参数不同的请求在其被取消之前返回 409。执行时会再次检查——请求人必须仍是持有该权限的成员，且凭证仍然有效——否则标记为失败。`Location` 响应头与 `data.links` 指向该待执行操作。
 
 <Warning>
 **高风险操作。** 调用后立即生效。调用前请先读完上面说明的影响。
@@ -29,14 +31,19 @@ POST /openapi/memorylake/admin/v1/team/transfer-ownership
 将成为团队所有者的有效真人成员的 `principal_id`
 </ParamField>
 
+<ParamField body="confirm_email" type="string">
+可选：由人输入以确认的新所有者邮箱。发送时必须与新所有者的邮箱一致（忽略首尾空格与大小写），否则不做任何更改，返回 400，`data.field` 为 `confirm_email`。
+</ParamField>
+
 <RequestExample>
 ```bash cURL
-curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/team/transfer-ownership' \
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/team:transferOwnership' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0' \
   -H 'Content-Type: application/json' \
   -d '{
-    "new_owner_principal_id": "670048c3ad268485e39c944bbf532eb8"
+    "new_owner_principal_id": "670048c3ad268485e39c944bbf532eb8",
+    "confirm_email": "alice@example.com"
   }'
 ```
 </RequestExample>

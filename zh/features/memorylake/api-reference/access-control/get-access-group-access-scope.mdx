@@ -1,22 +1,35 @@
 ---
 title: "获取用户组访问范围"
-description: "按资源类型返回用户组为其成员提供访问的实例"
+description: "按资源类型返回该组允许其成员访问的实例"
 ---
 
 ```
 GET /openapi/memorylake/admin/v1/access-groups/{group_id}/access-scope
 ```
 
-按资源类型返回用户组为其成员提供访问的实例。`ETag` 头标识此状态，可用于条件式[设置用户组访问范围](/zh/features/memorylake/api-reference/access-control/set-access-group-access-scope)。
+按资源类型返回该组允许其成员访问的实例。`ETag` 头标识当前状态，用于条件写入[设置用户组访问范围](/zh/features/memorylake/api-reference/access-control/set-access-group-access-scope)。
+
+`view=full` 返回控制台访问范围编辑器所显示的内容：每种资源类型调用方能否编辑（`editable`、`readonly_reason`）和添加（`addable`），每个实例的名称、当前级别及其来源，主体自身的禁止访问（`excluded`）以及每一项所阻止的访问，`version`（不带引号的 ETag）和 `subject`（带 `writes_blocked_reason`：impersonation，或对调用方不能更改的成员为 cannot_act_on_member）。默认的 `view=basic` 不变。`ETag` 是主体访问范围条目、限制和禁止访问的指纹，两种视图相同。
+
+主组：主组的访问范围限制其成员能访问的内容（响应中 `primary` 为 true）；读取需要管理权限规则的权限。
 
 <Note>
-**所需权限：** `access_group:view`
+**所需权限：** 取决于您发送的内容：
+
+- `group_id` 不是主组时：`access_group:view`
+- `group_id` 为主组（`tenant_owner`、`tenant_admin`、`tenant_member` 或自定义主组）时：`policy:manage`
 </Note>
 
 ### 路径参数
 
 <ParamField path="group_id" type="string" required>
-标识符
+标识。对主组而言，它就是成员、邀请和虚拟成员的 `role` 字段所取的值（`tenant_owner`、`tenant_admin`、`tenant_member` 或自定义键）
+</ParamField>
+
+### 查询参数
+
+<ParamField query="view" type="string" default="basic">
+`basic`（默认）：按类型给出的范围。`full`：控制台访问范围编辑器所展示的内容——每种类型能否编辑及不能编辑的原因，每个实例的名称、级别及其来源，该主体的禁止访问（`excluded`）及其挡掉的访问权限，`version` 与 `subject`。两种视图带同一个 `ETag`。
 </ParamField>
 
 <RequestExample>
@@ -32,7 +45,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
 <Expandable title="Access Group Access Scope 对象">
   <ResponseField name="group_id" type="string">用户组</ResponseField>
   <ResponseField name="scopes" type="array">
-  每个可设范围的资源类型一项；用户组只会增加访问权限
+  每种可设范围的资源类型一条。主组的范围会限制其成员；其他用户组只会增加访问
   <Expandable title="Access Scope Entry 对象">
     <ResponseField name="mode" type="string">`all` 表示所有实例；`instances` 表示仅列出的实例</ResponseField>
     <ResponseField name="resource_type" type="string">资源类型，例如 `memorylake:project`（参见 `GET /permission-catalog`）</ResponseField>
@@ -51,6 +64,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
     </ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="primary" type="boolean">主组为 true：其访问范围会限制成员能访问的内容（与成员自身的访问范围一样）。其他用户组的范围只会增加访问</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -80,7 +94,8 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
           }
         ]
       }
-    ]
+    ],
+    "primary": false
   }
 }
 ```

@@ -25,12 +25,16 @@ Number of items per page (1–100)
 Token from the previous page. Opaque — do not construct or parse it.
 </ParamField>
 
-<ParamField query="name_fuzzy" type="string">
-Case-insensitive substring match on the member's display name. For team owners and admins it also matches email and username.
+<ParamField query="page" type="integer">
+1-based page number, an alternative to continuation_token for callers that page by number (the response total gives the page count). Send one or the other, not both; with neither you get the first page. Like the token, it pages by offset: rows created or deleted while you page can make a row appear twice or not at all. (1–1000000)
+</ParamField>
+
+<ParamField query="q" type="string">
+Free-text search: case-insensitive substring match on the member's display name. For team owners and admins it also matches email and username.
 </ParamField>
 
 <ParamField query="role" type="string">
-Only members whose role field is this role key (tenant_owner, tenant_admin, tenant_member or a custom role key). An unknown key matches nobody.
+Only members whose role field is this role key (tenant_owner, tenant_admin, tenant_member or the `group_id` of a custom primary group). An unknown key matches nobody.
 </ParamField>
 
 <ParamField query="email" type="array">
@@ -51,7 +55,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members' \
 ### Response
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Member object">
+<Expandable title="Member List object">
   <ResponseField name="items" type="array">
   List of items in the current page
   <Expandable title="Member object">
@@ -60,8 +64,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members' \
     <ResponseField name="member_type" type="string">human = joined via invitation, virtual = managed identity created by an owner/admin</ResponseField>
     <ResponseField name="month_used_tokens" type="integer">Tokens consumed by this member in the current calendar month (the number max_tokens is compared against); 0 at the start of each month</ResponseField>
     <ResponseField name="principal_id" type="string">Stable identifier of this member</ResponseField>
-    <ResponseField name="role" type="string">Primary role in this team: tenant_owner | tenant_admin | tenant_member | &lt;custom role&gt;</ResponseField>
-    <ResponseField name="status" type="string">Membership state. One of: `active`, `inactive`.</ResponseField>
+    <ResponseField name="resource" type="string">Full identifier of this object in the permission service, &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;. Pass it unchanged as resource to the access check; do not build it yourself</ResponseField>
+    <ResponseField name="role" type="string">Primary role in this team: tenant_owner | tenant_admin | tenant_member | &lt;custom primary group&gt;</ResponseField>
+    <ResponseField name="status" type="string">Membership state: active, or suspended ([Suspend Member](/features/memorylake/api-reference/members/suspend-member); their API keys in this team are paused)</ResponseField>
     <ResponseField name="used_tokens" type="integer">Tokens consumed by this member since joining (cumulative; never resets)</ResponseField>
     <ResponseField name="email" type="string">Only returned to team owners and admins</ResponseField>
     <ResponseField name="max_tokens" type="integer">Per-member monthly usage limit in tokens (resets on the 1st of each month). Omitted when the member is uncapped.</ResponseField>
@@ -86,6 +91,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members' \
         "member_type": "human",
         "month_used_tokens": 1200000,
         "principal_id": "42fbbd89934900ebbc74814c49f009d2",
+        "resource": "example",
         "role": "tenant_member",
         "status": "active",
         "used_tokens": 1200000,

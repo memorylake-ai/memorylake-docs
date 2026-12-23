@@ -36,7 +36,7 @@ Store keys in a password manager or environment variables. Never commit them to 
 
 ## What a Key Can Do
 
-An API key inherits the permissions of the member who created it. In your personal space that means full access to your own resources; in a team space, a key can do exactly what its creator's role and [resource scopes](/features/team-collaboration/permission-reference) allow — no more.
+An API key inherits the permissions of the member who created it. In your personal space that means full access to your own resources; in a team space, a key can do exactly what its creator's groups and [resource scopes](/features/team-collaboration/permission-reference) allow — no more.
 
 Per-key controls available from the key detail panel:
 
@@ -46,7 +46,7 @@ Per-key controls available from the key detail panel:
 - **IP allowlist** — restrict usage to known addresses
 - **Heartbeat** — optionally require periodic liveness signals for long-running automation
 
-Key states: **enabled**, **disabled**, **expired**, and **exhausted** (quota depleted). Requests with a key in any non-enabled state are rejected.
+Key states: **active**, **disabled**, **expired**, and **exhausted** (quota depleted). Requests with a key in any other state than active are rejected.
 
 ## Using Your Key
 

@@ -9,16 +9,18 @@ POST /openapi/memorylake/admin/v1/access-groups/{group_id}/members
 
 单次调用最多向用户组添加 200 名成员，全部成功或全部不生效：只要有一个 ID 不是本团队成员，就不会添加任何人（404）。添加已在组内的成员不会报错。仅所有者或管理员可向基于 `tenant_admin` 的用户组添加成员。
 
+主组：不支持此操作（409）。要让成员进入某个主组，请更改其角色。
+
 <Note>
 **所需权限：** `access_group:manage`
 
-- 如果改动会让某人获得管理员角色，或会缩小管理员能访问的范围，还需要由团队所有者或管理员操作。
+- 该用户组赋予 `tenant_admin` 基线时：仅团队所有者
 </Note>
 
 ### 路径参数
 
 <ParamField path="group_id" type="string" required>
-标识符
+标识。对主组而言，它就是成员、邀请和虚拟成员的 `role` 字段所取的值（`tenant_owner`、`tenant_admin`、`tenant_member` 或自定义键）
 </ParamField>
 
 ### 请求头

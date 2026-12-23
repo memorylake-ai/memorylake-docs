@@ -35,8 +35,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members/dbcf9
   <ResponseField name="member_type" type="string">`human` 表示通过邀请加入，`virtual` 表示由所有者/管理员创建的托管身份</ResponseField>
   <ResponseField name="month_used_tokens" type="integer">该成员本自然月已消耗的 tokens（即与 `max_tokens` 比较的数值）；每月初为 0</ResponseField>
   <ResponseField name="principal_id" type="string">此成员的稳定标识符</ResponseField>
-  <ResponseField name="role" type="string">在本团队中的主角色：`tenant_owner` | `tenant_admin` | `tenant_member` | &lt;自定义角色&gt;</ResponseField>
-  <ResponseField name="status" type="string">成员状态。可选值：`active`、`inactive`。</ResponseField>
+  <ResponseField name="resource" type="string">该对象在权限服务中的完整标识 `<product>:<type>:<team>:<id>`。检查权限时原样作为 `resource` 传入，不要自己拼</ResponseField>
+  <ResponseField name="role" type="string">在本团队中的主角色：`tenant_owner` | `tenant_admin` | `tenant_member` | &lt;自定义主组&gt;</ResponseField>
+  <ResponseField name="status" type="string">成员状态：active（有效）或 suspended（已停用，见[停用成员](/zh/features/memorylake/api-reference/members/suspend-member)；其在本团队的 API Key 已暂停）</ResponseField>
   <ResponseField name="used_tokens" type="integer">该成员自加入以来消耗的 tokens（累计，从不重置）</ResponseField>
   <ResponseField name="email" type="string">仅返回给团队所有者和管理员</ResponseField>
   <ResponseField name="max_tokens" type="integer">每位成员每月的用量上限，单位 tokens（每月 1 日重置）。成员无上限时省略。</ResponseField>
@@ -55,6 +56,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members/dbcf9
     "member_type": "human",
     "month_used_tokens": 1200000,
     "principal_id": "42fbbd89934900ebbc74814c49f009d2",
+    "resource": "example",
     "role": "tenant_member",
     "status": "active",
     "used_tokens": 1200000,

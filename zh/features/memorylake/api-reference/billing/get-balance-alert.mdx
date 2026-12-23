@@ -44,6 +44,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
     <Expandable title="Balance Alert Threshold 对象">
       <ResponseField name="type" type="string">`percent_used` 表示订阅周期（无订阅时为累计充入的全部额度）的已用比例达到 `value` 百分比时预警；`tokens_remaining` 表示余额降至 `value` tokens 时预警</ResponseField>
       <ResponseField name="value" type="integer">`percent_used` 取 1–99；`tokens_remaining` 取 1–1,000,000,000</ResponseField>
+      <ResponseField name="quota" type="integer">仅 `tokens_remaining`：同一档位，以内部额度单位计，没有 `value` 的取整（1 token = 固定数量的单位）。`percent_used` 时不返回</ResponseField>
     </Expandable>
     </ResponseField>
     <ResponseField name="triggered_at" type="integer">当前生效预警的触发时间，Unix 秒级时间戳</ResponseField>
@@ -54,6 +55,24 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
   <Expandable title="Balance Alert Threshold 对象">
     <ResponseField name="type" type="string">`percent_used` 表示订阅周期（无订阅时为累计充入的全部额度）的已用比例达到 `value` 百分比时预警；`tokens_remaining` 表示余额降至 `value` tokens 时预警</ResponseField>
     <ResponseField name="value" type="integer">`percent_used` 取 1–99；`tokens_remaining` 取 1–1,000,000,000</ResponseField>
+    <ResponseField name="quota" type="integer">仅 `tokens_remaining`：同一档位，以内部额度单位计，没有 `value` 的取整（1 token = 固定数量的单位）。`percent_used` 时不返回</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="banner" type="object">
+  当前生效的最严重档位，与控制台余额横幅显示的一致。没有横幅时不返回
+  <Expandable title="Balance Alert Banner 对象">
+    <ResponseField name="balance_quota" type="integer">同一余额，以内部额度单位计。仅供 SDK 换算；界面请显示 tokens。</ResponseField>
+    <ResponseField name="balance_tokens" type="integer">触发时的余额，以 tokens 计（透支后为负数）</ResponseField>
+    <ResponseField name="fired_at" type="integer">触发时间，Unix 秒级时间戳</ResponseField>
+    <ResponseField name="severity" type="string">`warning` = 触达某个档位；`critical` = 触达所配置的最严重档位；`exhausted` = 余额已用尽</ResponseField>
+    <ResponseField name="threshold" type="object">
+    触发的水位
+    <Expandable title="Balance Alert Threshold 对象">
+      <ResponseField name="type" type="string">`percent_used` 表示订阅周期（无订阅时为累计充入的全部额度）的已用比例达到 `value` 百分比时预警；`tokens_remaining` 表示余额降至 `value` tokens 时预警</ResponseField>
+      <ResponseField name="value" type="integer">`percent_used` 取 1–99；`tokens_remaining` 取 1–1,000,000,000</ResponseField>
+      <ResponseField name="quota" type="integer">仅 `tokens_remaining`：同一档位，以内部额度单位计，没有 `value` 的取整（1 token = 固定数量的单位）。`percent_used` 时不返回</ResponseField>
+    </Expandable>
+    </ResponseField>
   </Expandable>
   </ResponseField>
 </Expandable>
@@ -79,16 +98,29 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
       "balance_tokens": 1200000,
       "threshold": {
         "type": "percent_used",
-        "value": 1
+        "value": 1,
+        "quota": 1
       },
       "triggered_at": 1760000000
     },
     "thresholds": [
       {
         "type": "percent_used",
-        "value": 1
+        "value": 1,
+        "quota": 1
       }
-    ]
+    ],
+    "banner": {
+      "balance_quota": 1,
+      "balance_tokens": 1200000,
+      "fired_at": 1760000000,
+      "severity": "warning",
+      "threshold": {
+        "type": "percent_used",
+        "value": 1,
+        "quota": 1
+      }
+    }
   }
 }
 ```

@@ -1,0 +1,215 @@
+---
+title: "按资源管理访问权限"
+description: "在单个资源上授予、修改和移除权限级别，禁止成员访问，设置全体成员的常规访问权限"
+---
+
+这组接口管理谁能访问某一个资源、以什么级别访问，与控制台里资源的「访问权限」页做的事相同。您可以用它给某人或某个用户组授予级别、修改或移除级别、禁止某位成员访问、设置团队全体成员的常规访问权限，并查看某人能或不能访问的原因。
+
+它们取代了早先的资源访问接口。如果您正在调用早先的接口，请参见[从早先的资源访问接口迁移](/zh/features/memorylake/api-reference/access-control/migrate-resource-access)。
+
+## 地址
+
+本页所有接口都在同一个路径下：
+
+```
+https://app.memorylake.ai/openapi/platform/v1/teams/{team}/access/resources/{type}/{id}
+```
+
+| 部分 | 取值 |
+|---|---|
+| `{team}` | 您团队的 `id`，即[获取团队信息](/zh/features/memorylake/api-reference/team/get-team)返回的值。必须是您的 API Key 所属的团队。 |
+| `{type}` | 资源类型的全名，见下表 |
+| `{id}` | 资源 ID。绑定到工作空间的 Actor 或 Agent，ID 为 `<workspace_id>/<actor_id>`（或 `<agent_id>`），其中的斜杠写成 `%2F` |
+
+| `{type}` | 资源 |
+|---|---|
+| `memorylake:workspace` | 工作空间 |
+| `memorylake:project` | 项目 |
+| `memorylake:actor` | Actor |
+| `memorylake:agent` | Agent |
+| `memorylake:skill` | 技能 |
+| `memorylake:boundary` | Boundary |
+| `memorylake:workspace_actor` | 绑定到工作空间的 Actor |
+| `memorylake:workspace_agent` | 绑定到工作空间的 Agent |
+| `memorylake:dbconn` | 数据库连接（只有 `read` 和 `manage` 两个级别） |
+| `memorylake:db_datasource` | 数据源 |
+| `memorylake:analysis_model` | 分析模型 |
+
+后三种只在团队使用数据库功能时出现。
+
+[权限目录](/zh/features/memorylake/api-reference/access-control/get-permission-catalog)列出了这里可以使用的全部类型，即带有 `access` 对象的类型。类型不存在时返回 `404`，ID 格式不对时返回 `422`。您自己也必须能查看该资源。
+
+这组接口只在 `/openapi/platform/v1` 下提供，`/openapi/memorylake/admin/v1` 下的同名路径返回 `404`。
+
+## 本页用到的词
+
+| 词 | 含义 |
+|---|---|
+| 级别 | `read`、`write` 或 `manage`；名单中某一行也可能显示 `custom`，表示对方持有单独挑选的一组操作。不是每种类型都有全部级别：`summary.caller.grantable_levels` 列出您在这里可以授予的级别。您只能授予自己持有的级别。 |
+| 主体 | 持有级别的一方：个人（`subject_kind` 为 `person`，`subject_id` 为成员的 `principal_id`）或用户组（`group`，用户组 ID）。 |
+| 来源 | 某一行的级别从哪里来：成员的主组（即角色）、其他用户组、所属工作空间、常规访问权限，或在本资源上的授予。列表中每一行用 `level_source` 给出。 |
+| 常规访问权限 | 团队全体成员在该资源上获得的访问权限：`mode` 为 `team_default`，加一个 `level`。由所有者或管理员设置。 |
+| 禁止访问 | 无论主组、其他用户组或级别给了什么，都不让某位成员访问该资源。只能禁止个人，不能禁止所有者、管理员或您自己。 |
+| 继承 | 项目会获得其所属工作空间上设置的访问权限。可以针对某个主体，在某个项目上停止继承，之后再恢复。 |
+
+## 接口
+
+路径相对于上面的地址。冒号后面是对其前面内容执行的动作，请原样书写，例如 `…/grants:batchCreate`。原来用斜杠的写法（例如 `/grants/batch`）最晚到 2027-02-28 仍可使用，参见[迁移到 2026 年 12 月版 API](/zh/features/memorylake/api-reference/migrate-december-2026#动作路径)。
+
+| 接口 | 方法与路径 | 作用 |
+|---|---|---|
+| `getResourceAccessSummary` | `GET /summary` | 常规访问权限、能访问与不能访问的成员人数，以及您自己的情况：您的级别、能否管理访问权限、可以授予的级别，以及适用于该类型的专有接口（`supports`） |
+| `listResourceAccessGrants` | `GET /grants` | 所有能访问的行：主组（`subject_kind` 为 `role`）、用户组、个人、继承来的级别和常规访问权限，每行带级别、来源、您可以改成的级别（`settable_levels`）以及能否移除（`removable`） |
+| `listResourceAccessMembers` | `GET /members` | 团队成员按能访问（`verdict=can`）和不能访问（`verdict=cannot`）分开，并按原因分组 |
+| `explainResourceAccess` | `GET :explain`，直接接在上面的地址后，不加斜杠 | 某位成员能否访问、以什么级别、原因（`basis`）以及怎样才能改变（`fixes`）。成员不是某个用户组的直接成员、而是经其他组走到它时，那一行用户组依据带 `via`（经过的组，离成员最近的在前，最多 4 个，其余计入 `via_omitted`）。不传 `principal_id` 时说明您自己的访问权限 |
+| `createResourceAccessGrant` | `POST /grants` | 给个人或用户组授予级别 |
+| `batchCreateResourceAccessGrants` | `POST /grants:batchCreate` | 一次最多给 200 个主体授予级别 |
+| `updateResourceAccessGrant` | `PATCH /grants/{subject_kind}/{subject_id}` | 提高或降低已有的级别 |
+| `deleteResourceAccessGrant` | `DELETE /grants/{subject_kind}/{subject_id}` | 移除在本资源上授予的级别 |
+| `previewDeleteResourceAccessGrant` | `GET /grants/{subject_kind}/{subject_id}:previewDelete` | 移除后该主体（用户组则为每位成员）还剩下什么访问权限、从哪里来 |
+| `listResourceAccessGrantCandidates` | `GET /grant-candidates?level=…` | 用户组、成员和待接受的邀请，每一项标明能否被授予该级别 |
+| `listResourceAccessGrantProjects` | `GET /grant-projects` | 仅限工作空间：工作空间下的项目及您在每个项目上的级别，便于一并授予 |
+| `listResourceAccessDenials` | `GET /denials` | 被禁止访问的成员、禁止的时间和操作人，以及您能否解除每一条 |
+| `createResourceAccessDenial` | `POST /denials` | 禁止某位成员访问 |
+| `deleteResourceAccessDenial` | `DELETE /denials/{principal_id}` | 解除禁止 |
+| `previewCreateResourceAccessDenial` | `GET /denials:previewCreate?principal_id=…` | 该成员能否被禁止，以及会失去哪些级别 |
+| `previewDeleteResourceAccessDenial` | `GET /denials/{principal_id}:previewDelete` | 解除禁止后该成员的访问权限 |
+| `listResourceAccessDenialCandidates` | `GET /denial-candidates` | 团队成员，每一位标明能否在这里被禁止 |
+| `setResourceGeneralAccess` | `PUT /general-access` | 设置全体成员的常规访问权限 |
+| `previewResourceGeneralAccess` | `GET /general-access:preview?mode=…` | 哪些人会新获得访问权限，以及保留下来的级别 |
+| `createResourceInheritanceOptOut` | `POST /inheritance-opt-outs` | 仅限项目：该主体不再从工作空间继承本项目的访问权限 |
+| `deleteResourceInheritanceOptOut` | `DELETE /inheritance-opt-outs/{subject_kind}/{subject_id}` | 撤销上一步：该主体重新继承工作空间的访问权限 |
+
+### 只对部分类型有效的接口
+
+`summary.supports` 说明下面哪些适用，您不必按类型写死：
+
+- `grant_projects`：只有工作空间支持 `listResourceAccessGrantProjects`，其他类型返回 `422 UNSUPPORTED_RESOURCE_TYPE`。
+- `inheritance_opt_out`：只有项目支持两个继承接口，其他类型返回 `422 INHERIT_NOT_SUPPORTED`。
+- 授予时的 `scope`：只适用于工作空间，见[工作空间的授权范围](#工作空间的授权范围)。
+- 项目的常规访问权限不能高于其工作空间（`409 GENERAL_LEVEL_ABOVE_PARENT`）。
+
+## 谁可以调用
+
+| 接口 | 需要 |
+|---|---|
+| 概览、授权名单、查询自己的 `explainResourceAccess` | 能查看该资源 |
+| `verdict=cannot` 的 `listResourceAccessMembers`、`listResourceAccessDenials`、查询他人的 `explainResourceAccess` | 能查看该资源，并且能共享该资源或能查看用户组 |
+| 授予、修改、移除、批量授予、授予候选、工作空间下的项目 | 能共享该资源。只能授予自己持有的级别；降低他人的级别需要比对方更高的级别（所有者和管理员除外） |
+| 停止继承与恢复继承 | 能共享该资源，并且是所有者或管理员，或持有比继承级别更高的级别 |
+| 禁止、解除、禁止相关的预览与候选 | 能共享该资源，或能管理成员的访问范围 |
+| `setResourceGeneralAccess`、`previewResourceGeneralAccess` | 是团队所有者或管理员 |
+
+`summary.caller` 会预先告诉您在这里能做什么：`can_manage`、`can_edit_general`、`can_view_denied` 和 `grantable_levels`。影响管理员权限的改动遵循[保护管理员](/zh/features/memorylake/api-reference/access-control/overview#保护管理员)中的规则。
+
+## 给某人授予访问权限
+
+先查谁可以获得该级别，再授予：
+
+```bash
+# 1. 谁可以在这里被授予 write？
+curl 'https://app.memorylake.ai/openapi/platform/v1/teams/<team>/access/resources/memorylake:project/<project_id>/grant-candidates?level=write' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+
+# 2. 授予
+curl -X POST 'https://app.memorylake.ai/openapi/platform/v1/teams/<team>/access/resources/memorylake:project/<project_id>/grants' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 2f6c1f0e-8f5a-4f39-9a7e-2b1c3d4e5f60' \
+  -d '{
+    "subject_kind": "person",
+    "subject_id": "<principal_id>",
+    "level": "write",
+    "reason": "加入项目组",
+    "notify": true
+  }'
+```
+
+成功返回 `201`，`Location` 为这条授予的地址；`data` 包含新的行（`grant`）、发出的邮件数（`notified`）、是否把该资源加入了主体的访问范围（`scope_expanded`）以及新的 `summary`。
+
+请求字段：
+
+| 字段 | 含义 |
+|---|---|
+| `subject_kind`、`subject_id` | 授予给谁 |
+| `level` | `read`、`write` 或 `manage` |
+| `scope` | 仅工作空间：`workspace_only` 或 `workspace_all`，默认 `workspace_all`。见[工作空间的授权范围](#工作空间的授权范围) |
+| `reason` | 可选。变更原因，记录在审计日志中 |
+| `notify` | 给被授予的人发邮件。默认 `false` |
+| `note`、`note_to_grantee` | 可选的备注（最多 500 字），记录在审计日志中；`note_to_grantee` 为 `true` 时也写进邮件 |
+| `expand_scope` | 主体的访问范围不包含该资源时，一并把它加进去。不传则以 `409 NEEDS_SCOPE_EXPAND` 拒绝。只有所有者、管理员或级别高于对方的调用方可以使用 |
+
+授予只能提升。授予对方已有的级别或更低的级别，会以 `409 TARGET_TIER_NOT_LOWER` 拒绝；要修改级别请用 `updateResourceAccessGrant`。批量授予（`subjects`，最多 200 个，每项为 `{subject_kind, subject_id}`）逐个判断、不回滚：返回 `200`，带 `succeeded` 和 `failed`，每个失败项给出它单独调用时会得到的 `code`。
+
+### 工作空间的授权范围
+
+在工作空间上授予级别时，可以指定覆盖到哪里：
+
+| `scope` | 主体得到什么 |
+|---|---|
+| `workspace_all` | 空间及全部内容：同时覆盖当前和以后加入的项目，以及随项目继承权限的文档。不传 `scope` 时即为此项 |
+| `workspace_only` | 仅空间：可访问这个工作空间，不包含其项目和文档 |
+
+`listResourceAccessGrantCandidates` 的第一页在 `scope_options` 中给出您在该级别下可以选择的授权范围。`updateResourceAccessGrant` 只改级别，不改授权范围。
+
+## 修改或移除级别
+
+`updateResourceAccessGrant` 接收 `{level, reason}`，可以提高也可以降低。传入当前级别不做任何改动。最后一个能管理该资源的人不能被降级（`409 LAST_MANAGER`）。
+
+`deleteResourceAccessGrant` 移除在本资源上授予的级别，`reason` 和 `note` 放在查询参数里。它不影响主组、其他用户组或工作空间给的访问权限：请先调用 `previewDeleteResourceAccessGrant` 查看对方还剩下什么。移除一个在这里没有自己级别的用户组时，会改为把该资源移出该用户组的访问范围，与控制台的移除按钮一致。
+
+## 禁止某位成员访问
+
+`createResourceAccessDenial` 接收 `{principal_id, reason, note}`。此后无论其他来源给了什么，该成员都不能访问该资源，`data.lost_grants` 列出对方失去的级别。请先调用 `previewCreateResourceAccessDenial`：`deniable` 和 `deny_blocked` 说明能否禁止。所有者、管理员和您自己不能被禁止（`409`）。
+
+`deleteResourceAccessDenial` 解除禁止。如果这条禁止设在该成员的访问范围里而不是这里，会以 `409 DENY_LIFT_ELSEWHERE` 拒绝：请到访问范围里解除，参见[按成员、用户组管理访问范围](/zh/features/memorylake/api-reference/access-control/manage-access-scope)。
+
+## 设置全体成员的常规访问权限
+
+`setResourceGeneralAccess` 接收 `{mode, level, reason}`，`mode` 为 `team_default`。早先收窄访问权限时，部分成员保留了自己的级别；`remove_kept: true` 会一并移除这些级别，或只移除 `remove_kept_ids` 中列出的成员（最多 1,000 个）。可以先用 `previewResourceGeneralAccess` 查看哪些人会新获得访问权限。
+
+这是本页唯一接受 `If-Match` 的写操作（见下文）。
+
+## 分页
+
+列表接口接收 `page_size`（默认 20，最大 100）和 `continuation_token`。把上一页返回的 `continuation_token` 传回去即可取下一页，最后一页不再返回它。`listResourceAccessGrants`、`listResourceAccessMembers`、`listResourceAccessDenials` 和 `previewResourceGeneralAccess` 也接受 `page`（从 1 开始）代替令牌，并返回 `total`。
+
+## 并发、重试与幂等
+
+| 情形 | 怎么做 |
+|---|---|
+| 常规访问权限 | `getResourceAccessSummary` 返回 `ETag` 响应头，`data.etag` 也是同一个值。调用 `setResourceGeneralAccess` 时放进 `If-Match`。若这期间常规访问权限被改过，写入以 `412 PRECONDITION_FAILED` 拒绝且不做任何改动：重新读取概览、重新决定后，带新值重试。不带 `If-Match` 则直接覆盖。 |
+| 同时修改同一位成员 | 其中一次可能以 `409 CONCURRENT_MODIFICATION` 拒绝。重新读取授权名单后重试。 |
+| `POST` 写操作（授予、批量授予、禁止、停止继承） | 带上 `Idempotency-Key`（每次逻辑变更一个 UUID）。24 小时内用同一个键重试，会返回第一次的结果，并带 `Idempotency-Replayed: true`。同一个键、不同请求体以 `422 INVALID_ARGUMENT` 拒绝；第一次调用尚未完成时重试会得到 `409 STATE_NOT_READY`：稍等后重试。 |
+| `PATCH`、`PUT` | 可以安全重复：再次发送相同的值不做任何改动。 |
+| `DELETE` | 重复调用返回 `404`（`SCOPE_GRANT_NOT_PRESENT`、`SCOPE_EXCLUSION_NOT_PRESENT` 或 `INHERIT_NOT_OPTED_OUT`）：视为已完成。 |
+| `429`、`500`、`503` | 退避后重试，保持同一个 `Idempotency-Key`。`501` 重试也不会成功。 |
+
+其余 `4xx` 重试也不会成功：请先修改请求或权限。
+
+## 错误
+
+错误使用统一的信封，带真实的 HTTP 状态和 `error_code`。除所有接口都可能返回的错误码（见[错误码](/zh/features/memorylake/api-reference/errors)）外，这里还可能出现：
+
+| 状态 | 错误码 |
+|---|---|
+| `403` | `PERMISSION_DENIED`、`OWNER_OR_ADMIN_ONLY`、`GRANTOR_DOES_NOT_HOLD_PACKAGE`、`GRANTOR_CANNOT_ASSIGN_INSTANCE`、`GRANTOR_TIER_TOO_LOW`、`SCOPE_EXPAND_FORBIDDEN`、`API_KEY_READ_ONLY`、`CREDENTIAL_CONSTRAINT_REQUIRED` |
+| `404` | `SUBJECT_NOT_FOUND`（路径里的主体）、`PRINCIPAL_NOT_MEMBER`、`SCOPE_GRANT_NOT_PRESENT`、`SCOPE_EXCLUSION_NOT_PRESENT`、`INHERIT_NOT_OPTED_OUT`、`INHERIT_NOT_PRESENT`，或类型、资源不存在 |
+| `409` | `TARGET_TIER_NOT_LOWER`、`TARGET_NOT_LOWER`、`LAST_MANAGER`、`NEEDS_SCOPE_EXPAND`、`SCOPE_EXCLUSION_ALREADY_PRESENT`、`SCOPE_EXCLUSION_CONFLICTS_GRANT`、`DENY_SELF`、`DENY_ADMIN`、`EXCLUSION_NOT_ALLOWED_ON_OWNER`、`DENY_LIFT_ELSEWHERE`、`GENERAL_LEVEL_ABOVE_PARENT`、`GENERAL_MODE_PARENT_CLOSED`、`GRANT_ROLE_CANNOT_VIEW`、`PKG_WILDCARD_INSTANCE`、`GROUP_DIRECTION_EXCLUDE`、`CONCURRENT_MODIFICATION`、`STATE_NOT_READY`（同一个 `Idempotency-Key` 仍在处理中） |
+| `412` | `PRECONDITION_FAILED`（常规访问权限的 `If-Match`） |
+| `422` | `INVALID_PARAMETER`、`INVALID_ARGUMENT`（同一个 `Idempotency-Key` 配了不同的请求体）、`ACCESS_LEVEL_INVALID`、`ACCESS_MODE_INVALID`、`ACCESS_MODE_MEMBERS_ONLY_RETIRED`、`BATCH_TOO_LARGE`、`SCOPE_UNSUPPORTED_SUBJECT_KIND`、`UNSUPPORTED_RESOURCE_TYPE`、`INHERIT_NOT_SUPPORTED`、`GENERAL_LEVEL_NOT_APPLICABLE`、`SUBJECT_NOT_FOUND`（请求体里的主体） |
+| `500` | `WRITE_FAILED`：稍后重试 |
+| `501` | `NOT_IMPLEMENTED`：该类型暂时不能在这里管理 |
+| `503` | `PKG_CHILD_LIST_UNAVAILABLE`、`INHERIT_PARENT_UNKNOWN`、`CANDIDATES_UNAVAILABLE`：稍后重试 |
+
+请按 `error_code` 处理失败，不要按 `message` 判断。
+
+## 用 API Key 调用
+
+九个写操作（授予、批量授予、修改、移除、禁止、解除禁止、常规访问权限、停止继承、恢复继承）都是敏感操作。对 API Key 而言：
+
+- Key 以创建它的成员身份行事：上面的权限判断和 `summary.caller` 都按这位成员计算。
+- 只读 Key 不能执行这些写操作（`403 API_KEY_READ_ONLY`）。
+- 视部署的配置，Key 可能要先具备三项限制才能执行敏感变更：来源 IP 白名单、过期时间，以及把这些操作作为敏感操作显式授予给它。缺少时写入以 `403 CREDENTIAL_CONSTRAINT_REQUIRED` 拒绝，`data.details` 列出缺少的项。请在控制台里为 Key 补上。
+- 确认本人身份与代登限制只针对登录控制台的人，从不作用于 API Key。因此对 Key 而言 `summary.caller.writes_blocked_reason` 始终为空。
+- 设置 `notify` 时，邮件里的授予人是 Key 所属的成员。

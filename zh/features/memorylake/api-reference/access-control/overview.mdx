@@ -1,6 +1,6 @@
 ---
 title: "访问控制"
-description: "角色、权限规则、用户组、访问范围与单个资源的访问权限"
+description: "主组、权限规则、用户组、访问范围与单个资源的访问权限"
 ---
 
 访问控制决定团队里每位成员能做什么、能在哪里做。每个 API Key 都以创建它的成员身份行事，所以同一套规则也决定了 Key 能做什么。通过这组接口，您无需打开控制台就能管理这些规则。
@@ -8,28 +8,34 @@ description: "角色、权限规则、用户组、访问范围与单个资源的
 ## 权限如何确定
 
 <Steps>
-<Step title="角色">
-每位成员有一个角色。内置角色是 `tenant_owner`、`tenant_admin` 和 `tenant_member`，您也可以添加[自定义角色](/zh/features/memorylake/api-reference/access-control/create-role)。一个角色包含一组操作，例如 `project:modify`、`member:invite`。[列出角色](/zh/features/memorylake/api-reference/members/list-roles)返回团队的角色，[权限目录](/zh/features/memorylake/api-reference/access-control/get-permission-catalog)列出所有可以授予的操作。
+<Step title="主组">
+每位成员属于且只属于一个主组，主组决定其在团队中的身份。每个团队都有三个预设主组：`tenant_owner`、`tenant_admin` 和 `tenant_member`；团队所有者还可以用[创建用户组](/zh/features/memorylake/api-reference/access-control/create-access-group)并传 `primary: true` 添加自定义主组。成员属于哪个主组，由成员和邀请请求中的 `role` 字段设置，取值为该组的 `group_id`。一个主组包含一组操作，例如 `project:modify`、`member:invite`。用 `primary=true` 调用[列出用户组](/zh/features/memorylake/api-reference/access-control/list-access-groups)可查看团队的主组，[权限目录](/zh/features/memorylake/api-reference/access-control/get-permission-catalog)列出所有可以授予的操作。
 </Step>
 <Step title="权限规则">
-一条[权限规则](/zh/features/memorylake/api-reference/access-control/create-permission-rules)为某个自定义角色或某位成员额外允许一个操作。内置角色不可更改。
+一条[权限规则](/zh/features/memorylake/api-reference/access-control/create-permission-rules)为某个自定义主组或某位成员额外允许一个操作。三个预设组不可更改。
 </Step>
-<Step title="用户组">
-[用户组](/zh/features/memorylake/api-reference/access-control/create-access-group)把一组权限（以及可选的资源列表）打包，授予加入该组的每位成员。
+<Step title="其他用户组">
+其他[用户组](/zh/features/memorylake/api-reference/access-control/create-access-group)把一组权限（以及可选的资源列表）打包，授予加入该组的每位成员。一位成员可以加入任意多个。
 </Step>
 <Step title="访问范围">
-[访问范围](/zh/features/memorylake/api-reference/members/set-member-access-scope)把角色收窄到某类资源中列出的那几个，例如只允许访问团队的两个工作空间。访问范围只做限制，不会授予超出角色的权限。没有设置访问范围的资源类型不受限。
+[访问范围](/zh/features/memorylake/api-reference/members/set-member-access-scope)把成员主组允许的范围收窄到某类资源中列出的那几个，例如只允许访问团队的两个工作空间。访问范围只做限制，不会授予超出主组的权限。没有设置访问范围的资源类型不受限。
 </Step>
 <Step title="资源访问权限">
-在单个资源上，您可以给成员设置权限级别（`read`、`write` 或 `manage`），也可以把该资源加入某人受限的访问范围。见下文[资源访问权限](#资源访问权限)。
+在单个资源上，您可以给个人或用户组授予权限级别（`read`、`write` 或 `manage`），禁止某位成员访问，或设置团队全体成员的常规访问权限。见下文[资源访问权限](#资源访问权限)。
 </Step>
 </Steps>
 
-要查看某位成员或某个用户组的最终结果以及每项权限的来源，请使用[查看成员有效权限](/zh/features/memorylake/api-reference/members/get-member-effective-permissions)或[查看用户组有效权限](/zh/features/memorylake/api-reference/access-control/get-access-group-effective-permissions)。要确认您自己的 Key 能做什么，请使用[列出我的权限](/zh/features/memorylake/api-reference/access-control/list-my-permissions)。
+要查看某位成员或某个用户组的最终结果以及每项权限的来源，请使用[查看成员有效权限](/zh/features/memorylake/api-reference/members/get-member-effective-permissions)或[查看用户组有效权限](/zh/features/memorylake/api-reference/access-control/get-access-group-effective-permissions)。要确认您自己的 Key 能做什么，请使用[列出我的权限](/zh/features/memorylake/api-reference/access-control/list-my-permissions)。要确认您的 Key 能否对某个资源执行某项操作，请使用[检查访问权限](/zh/features/memorylake/api-reference/access-control/check-access)；一次最多检查 100 项，请使用[批量检查访问权限](/zh/features/memorylake/api-reference/access-control/batch-check-access)。
 
 ## 资源访问权限
 
-可以按单个资源共享的各类资源，都使用同一组资源访问接口。路径中给出资源类型和资源 ID：
+[按资源管理访问权限](/zh/features/memorylake/api-reference/access-control/manage-resource-access)介绍在单个资源上能做的所有事：授予、修改和移除级别，禁止成员访问，设置常规访问权限，以及查看某人能或不能访问的原因。[按成员、用户组管理访问范围](/zh/features/memorylake/api-reference/access-control/manage-access-scope)从成员或用户组一侧管理同一份访问权限。
+
+<Warning>
+下面这组资源访问接口已弃用。在公布停用日期之前它们照常可用，响应会带 `Deprecation` 头。参见[从早先的资源访问接口迁移](/zh/features/memorylake/api-reference/access-control/migrate-resource-access)。
+</Warning>
+
+可以按单个资源共享的各类资源，都使用同一组早先的资源访问接口。路径中给出资源类型和资源 ID：
 
 ```
 /openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}
@@ -56,8 +62,8 @@ description: "角色、权限规则、用户组、访问范围与单个资源的
 
 ## 条件写入
 
-整体替换一份列表的写操作（访问范围、用户组的权限）会返回 `ETag` 响应头。下次写入时把它放进 `If-Match`：如果这期间有人改过这份列表，写入会以 `412` 被拒绝，且不做任何改动。
+整体替换一份列表的写操作（访问范围、用户组的权限）会返回 `ETag` 响应头，资源的访问权限概览也会为常规访问权限返回 `ETag`。下次写入时把它放进 `If-Match`：如果这期间有人改过这份列表，写入会以 `412` 被拒绝，且不做任何改动。访问范围的 `ETag` 还涵盖其中的禁止访问，包括从资源一侧设置的禁止访问，参见[按成员、用户组管理访问范围](/zh/features/memorylake/api-reference/access-control/manage-access-scope)。
 
 ## 保护管理员
 
-有些改动会影响管理员能做的事：让某人成为管理员，或缩小管理员的访问范围。这类改动只能由团队所有者或管理员执行。其他人尝试时请求会以 `403` 被拒绝，错误中的 `data.operation` 指明是哪类改动，参见[错误码](/zh/features/memorylake/api-reference/errors)。
+有些改动会影响管理员能做的事：把某人放入管理员级的组，或缩小管理员的访问范围。这类改动只能由团队所有者或管理员执行。其他人尝试时请求会以 `403` 被拒绝，错误中的 `data.operation` 指明是哪类改动，参见[错误码](/zh/features/memorylake/api-reference/errors)。

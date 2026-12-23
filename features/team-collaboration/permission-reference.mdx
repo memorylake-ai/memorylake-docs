@@ -12,11 +12,11 @@ What you can do in MemoryLake — what pages you can open, what buttons you can 
 
 Permissions reach an individual member through three layers your admin controls:
 
-1. **Role** — the built-in roles (Owner / Admin / Member) come with a default bundle of capabilities. Owners can also create **custom roles** by cloning a parent role or starting blank. See [Roles and Permissions](/features/team-collaboration/roles-permissions).
-2. **Permission policy** — Allow / Deny rules layered on top of the role. Admins use these to override role defaults (e.g. let Members create projects).
+1. **Primary group** — every member is in exactly one. The preset groups (Owner / Admin / Member) come with a default bundle of capabilities. Owners can also create **custom primary groups**, starting from an existing group or blank. **User groups** can add more on top. See [Roles and Permissions](/features/team-collaboration/roles-permissions).
+2. **Permission policy** — rules layered on top of the primary group. Admins use these to add to what the group gives (e.g. let Members create projects).
 3. **Resource scope** — per-member whitelist of specific workspaces, projects, or other resources a member can act on, plus the subset of operations allowed on each. This is how an `instance`-level capability gets narrowed to one or two workspaces or projects.
 
-API Keys are programmatic identities (**Service Accounts**) — each one inherits the role and resource scope of the member who created it. Removing a member revokes every key they own.
+API Keys are programmatic identities (**Service Accounts**) — each one inherits the groups and resource scope of the member who created it. Removing a member revokes every key they own.
 
 ## How to spot a missing permission
 
@@ -82,12 +82,12 @@ Every capability has a **Level** — `instance` or `service` — that determines
 
 <CardGroup cols={2}>
   <Card title="Instance-level" icon="filter">
-    Acts on a specific resource instance (one workspace, one project, one actor, one agent). The role's policy makes the action **available**; the member's **resource scope** decides **which instances** they can perform it on — admins can hand out access to workspace A and withhold it on workspace B from the same dialog.
+    Acts on a specific resource instance (one workspace, one project, one actor, one agent). The member's groups make the action **available**; the member's **resource scope** decides **which instances** they can perform it on — admins can hand out access to workspace A and withhold it on workspace B from the same dialog.
 
     Covers opening, editing, deleting, and searching within a specific workspace or project, plus all operations on its contents. Marked `instance` in the catalog.
   </Card>
   <Card title="Service-level" icon="globe">
-    Acts on the resource type as a whole — there is no specific instance to narrow to. Once a role's policy grants it, it applies team-wide; **resource scope has no effect** on these capabilities.
+    Acts on the resource type as a whole — there is no specific instance to narrow to. Once a group grants it, it applies team-wide; **resource scope has no effect** on these capabilities.
 
     - **Browse resource lists** and **create new resources** — these don't act on a specific instance.
     - **All Library capabilities** — Library is one shared file space.
@@ -102,7 +102,7 @@ Every capability has a **Level** — `instance` or `service` — that determines
 
 ## Common role recipes
 
-These are typical capability bundles to use as **starting points** when you're either building a custom role or adding **permission policies** on top of the built-in Member role. They are not pre-built roles — Owners assemble them via **Team > Permission Settings**, then narrow `instance` capabilities to the right resources via the member's **Resource Scope** when assigning the role.
+These are typical capability bundles to use as **starting points** when you're either building a custom primary group or adding **permission policies** on top of the preset Member group. They are not pre-built groups — Owners assemble them via **Team > Permission Settings**, then narrow `instance` capabilities to the right resources via the member's **Resource Scope** when putting them in the group.
 
 <AccordionGroup>
   <Accordion title="Read-only project viewer">
@@ -218,7 +218,7 @@ These are typical capability bundles to use as **starting points** when you're e
 
     Add `workspace:conv_append` if the integration should write back conversations that produce facts.
 
-    <Note>An API Key is a **Service Account** — it inherits the role and resource scope of the member who created it. To restrict this key to a single project, set the **creator's** resource scope to that project; you can't scope the key independently. If the creator's role or scope changes, the key follows.</Note>
+    <Note>An API Key is a **Service Account** — it can never do more than the member who created it. To restrict this key to a single project, set the **creator's** access scope to that project; a key can be limited to certain apps or to reading, but not to one project. If the creator's primary group, user groups or access scope change, the key follows.</Note>
   </Accordion>
 </AccordionGroup>
 
@@ -1020,11 +1020,11 @@ Lets you permanently delete files and folders, one or in bulk.
   <Accordion title="I asked my admin for a permission — how do they actually grant it?">
     Admins reach into one of three places depending on what's needed:
 
-    - **Permission policy** (under **Team > Permission Settings**) — to enable a capability your role doesn't include by default. The admin adds an Allow rule with the identifier you sent.
+    - **Permission policy** (under **Team > Permission Settings**) — to enable a capability your primary group doesn't include by default. The admin adds a rule with the identifier you sent.
     - **Resource scope** (under **Members > [you] > Set resource scope...**) — to extend an `instance`-level capability to a specific workspace, project, actor, or agent, or to narrow it down.
-    - **Role change** (under **Members > [you] > Assign role...**) — if the capability is already in a bigger role and they'd rather hand you that whole role.
+    - **Primary group change** (on the **Members** page) — if the capability is already in another primary group and they'd rather move you there.
 
-    Owners can do all three. Admins can do the first two but **can't promote you** to Admin or to a custom role — that's Owner-only.
+    Owners can do all three. Admins can do the first two but **can't promote you** to Admin or to another admin-level primary group — that's Owner-only.
   </Accordion>
 
   <Accordion title="Typing a URL I can't access — what happens?">

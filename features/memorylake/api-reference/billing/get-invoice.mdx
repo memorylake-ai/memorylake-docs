@@ -36,6 +36,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoi
   <ResponseField name="invoice_pdf_url" type="string">The payment provider's own PDF link; null when the provider has none yet. GET /billing/invoices/\{invoice_id\}/pdf always returns a PDF without leaving this API</ResponseField>
   <ResponseField name="number" type="string">Invoice number printed on the document</ResponseField>
   <ResponseField name="order_id" type="string">The order it belongs to (GET /billing/orders/\{order_id\}); null when none</ResponseField>
+  <ResponseField name="resource" type="string">Full identifier of this object in the permission service, &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;. Pass it unchanged as resource to the access check; do not build it yourself</ResponseField>
   <ResponseField name="status" type="string">Invoice state. One of: `draft`, `open`, `paid`, `uncollectible`, `void`.</ResponseField>
   <ResponseField name="subtotal" type="object">
   Total before tax
@@ -74,6 +75,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoi
     "invoice_pdf_url": "https://example.com/invoice_pdf",
     "number": "example",
     "order_id": "98fae70aa1ad919811f9214706e755e1",
+    "resource": "example",
     "status": "draft",
     "subtotal": {
       "amount": 1999,

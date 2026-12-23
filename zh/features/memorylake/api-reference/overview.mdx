@@ -13,6 +13,17 @@ MemoryLake API 让你将文档和对话导入项目，自动提取结构化事�
 https://app.memorylake.ai/openapi/memorylake
 ```
 
+## 团队管理接口的路径
+
+管理团队的接口（成员、API Key、访问控制、计费等）位于以下两个前缀之一：
+
+| 前缀 | 团队 | 适用接口 |
+|---|---|---|
+| `/openapi/memorylake/admin/v1` | API Key 所属的团队 | 大多数团队接口 |
+| `/openapi/platform/v1/teams/{team}` | 路径中的 `{team}`，即[获取团队信息](/zh/features/memorylake/api-reference/team/get-team)返回的 `id`。必须是 API Key 所属的团队，其他团队返回 `404` | 上述接口，以及只在这里提供的较新接口，例如[审计日志](/zh/features/memorylake/api-reference/audit/list-audit-events) |
+
+每个接口页面都写明了应使用的路径。如果您在 2026 年 12 月 22 日之前接入过这些接口，请参见[迁移到 2026 年 12 月版 API](/zh/features/memorylake/api-reference/migrate-december-2026)。
+
 ## 认证
 
 所有 API 请求都需要在 `Authorization` 头中提供 Bearer 令牌。详情请参阅[认证](/zh/features/memorylake/api-reference/authentication)。
@@ -57,7 +68,7 @@ https://app.memorylake.ai/openapi/memorylake
 </Card>
 
 <Card title="成员" icon="users" href="/zh/features/memorylake/api-reference/members/list-members">
-成员名单、角色、虚拟成员与访问范围。
+成员名单、所在主组、虚拟成员、停用与恢复，以及访问范围。
 </Card>
 
 <Card title="邀请" icon="envelope" href="/zh/features/memorylake/api-reference/invitations/list-invitations">
@@ -65,15 +76,19 @@ https://app.memorylake.ai/openapi/memorylake
 </Card>
 
 <Card title="API Key" icon="key" href="/zh/features/memorylake/api-reference/api-keys/list-api-keys">
-创建、轮换和吊销 API Key。
+创建、轮换、转移和吊销 API Key。
 </Card>
 
 <Card title="访问控制" icon="shield-halved" href="/zh/features/memorylake/api-reference/access-control/overview">
-角色、权限规则、用户组，以及谁能访问每个资源。
+主组、权限规则、用户组，以及谁能访问每个资源。
 </Card>
 
-<Card title="用量与审计日志" icon="chart-line" href="/zh/features/memorylake/api-reference/usage/get-usage">
-额度、按模型和成员的消耗、用量明细与审计记录。
+<Card title="用量" icon="chart-line" href="/zh/features/memorylake/api-reference/usage/get-usage">
+额度，按模型、成员和 API Key 的消耗，以及用量明细。
+</Card>
+
+<Card title="审计日志" icon="clipboard-list" href="/zh/features/memorylake/api-reference/audit/list-audit-events">
+谁在什么时候改了团队里的什么。
 </Card>
 
 <Card title="计费" icon="credit-card" href="/zh/features/memorylake/api-reference/billing/get-subscription">
@@ -141,10 +156,10 @@ curl .../api/v3/actors/user-4471?by_custom_id=true
 
 ### 幂等请求
 
-会改动团队的写接口（创建 Key、轮换 Key、邀请成员、修改角色等）支持可选的 `Idempotency-Key` 请求头，取值为任意唯一字符串，例如 UUID。24 小时内用同一个值重试，会重放第一次的响应（包括错误），而不会再执行一次改动；重放的响应带有 `Idempotency-Replayed: true`。同一个值配不同的参数，或在第一次请求尚未完成时重复使用，会被拒绝。新 API Key 这类密钥只在第一次的响应里返回。支持该请求头的接口会在**请求头**一节列出它。
+会改动团队的写接口（创建 Key、轮换 Key、邀请成员、更改成员主组等）支持可选的 `Idempotency-Key` 请求头，取值为任意唯一字符串，例如 UUID。24 小时内用同一个值重试，会重放第一次的响应（包括错误），而不会再执行一次改动；重放的响应带有 `Idempotency-Replayed: true`。同一个值配不同的参数，或在第一次请求尚未完成时重复使用，会被拒绝。新 API Key 这类密钥只在第一次的响应里返回。支持该请求头的接口会在**请求头**一节列出它。
 
 ```bash
-curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/{id}/rotate' \
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/{api_key_id}:rotate' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
 ```

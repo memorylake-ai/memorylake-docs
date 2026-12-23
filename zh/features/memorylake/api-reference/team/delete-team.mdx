@@ -1,13 +1,15 @@
 ---
 title: "删除团队"
-description: "永久解散此组织团队，且无法撤销"
+description: "永久解散此组织团队，不可撤销"
 ---
 
 ```
 DELETE /openapi/memorylake/admin/v1/team
 ```
 
-永久解散此组织团队，且无法撤销。所有团队 API Key（包括本次请求所用的 Key）立即失效，所有成员都会失去对该团队的访问。付费订阅会在删除前立即取消，当前周期不退款；取消失败时团队保持不变（409）。个人团队无法删除。本接口不支持 `Idempotency-Key`：团队删除后，该 Key 会在任何重放之前被拒绝（401）——重试返回 401，或[获取团队信息](/zh/features/memorylake/api-reference/team/get-team)返回 401，即表示团队已删除。提示订阅已取消的 500 可以重试。
+永久解散此组织团队，不可撤销。所有团队 API Key（包括本次请求所用的 Key）立即失效，所有成员都失去对该团队的访问。付费订阅会在删除前立即取消，当期不退款；取消失败时团队保持不变（409）。个人团队不能删除；已停用的团队可以。可选的请求体 `{confirm_name}` 必须与团队名称相同（否则返回 400，不删除任何内容）。不支持 `Idempotency-Key`：团队一旦删除，该 Key 会在任何重放之前被拒绝（401）——重试返回 401，或[获取团队信息](/zh/features/memorylake/api-reference/team/get-team)返回 401，即表示团队已被删除。提示订阅已取消的 500 可以重试。
+
+**延迟执行：**在对不可撤销操作启用延迟执行的部署上，此请求不会立即执行，而是返回 202 Accepted：该操作被记录为待执行，并在 `effective_at`（默认 24 小时后）生效，除非有权执行它的人先将其取消（`POST /openapi/platform/v1/teams/{team}/deferred-operations/{deferred_operation_id}:cancel`）。团队的所有者与管理员会收到通知。待执行期间重复提交相同请求会返回该待执行操作；参数不同的请求在其被取消之前返回 409。执行时会再次检查——请求人必须仍是持有该权限的成员，且凭证仍然有效——否则标记为失败。`Location` 响应头与 `data.links` 指向该待执行操作。
 
 <Warning>
 **高风险操作。** 调用后立即生效。调用前请先读完上面说明的影响。
@@ -17,10 +19,20 @@ DELETE /openapi/memorylake/admin/v1/team
 **所需权限：** 仅团队所有者
 </Note>
 
+### 请求体
+
+<ParamField body="confirm_name" type="string">
+可选：由人输入以确认的团队名称。发送时必须与团队名称相同（忽略首尾空格，区分大小写），否则不删除任何内容，返回 400，`data.field` 为 `confirm_name`。
+</ParamField>
+
 <RequestExample>
 ```bash cURL
 curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/team' \
-  -H 'Authorization: Bearer sk_xxxxxx'
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "confirm_name": "Example confirm"
+  }'
 ```
 </RequestExample>
 
@@ -57,5 +69,6 @@ curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/team' \
 | `401` | API Key 缺失、无效、已停用或已过期 |
 | `403` | 该 Key 无权执行此操作 |
 | `409` | 请求与当前状态冲突，例如重复或已达上限 |
+| `422` | 请求体或参数未通过校验 |
 | `429` | 请求过多，请按 `Retry-After` 等待后重试 |
 | `500` | 服务端错误 |

@@ -41,15 +41,15 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
 ### 响应
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Credit Transaction 对象">
+<Expandable title="Credit Transaction List 对象">
   <ResponseField name="items" type="array">
   当前页的条目列表
   <Expandable title="Credit Transaction 对象">
     <ResponseField name="created_at" type="integer">Unix 秒级时间戳</ResponseField>
     <ResponseField name="id" type="integer">流水 ID</ResponseField>
     <ResponseField name="order_id" type="string">其对应的订单（GET /billing/orders/\{order_id\}）；没有时为 null</ResponseField>
-    <ResponseField name="source" type="string">额度来源：`order`（购买）、`auto_topup`（自动充值）、`redemption`（兑换码）、`invite_code`（邀请码）、`subscription_grant`（订阅周期发放的 tokens）；`other` 表示未记录来源的早期条目</ResponseField>
-    <ResponseField name="tokens" type="integer">增加的 tokens</ResponseField>
+    <ResponseField name="source" type="string">额度来源：order（购买）、auto_topup（自动充值）、redemption（兑换码）、invite_code（邀请码）、subscription_grant（订阅周期发放的 tokens）、platform_adjust（平台调整余额，tokens 可能为负数；仅对可查看全团队的调用方列出）；other 表示未记录来源的早期条目。以后可能增加更多取值</ResponseField>
+    <ResponseField name="tokens" type="integer">增加的 tokens（`platform_adjust` 扣减 tokens 时为负数）</ResponseField>
   </Expandable>
   </ResponseField>
   <ResponseField name="continuation_token" type="string">用于获取下一页的令牌；最后一页不返回</ResponseField>

@@ -4,7 +4,7 @@ description: "返回一个 API Key"
 ---
 
 ```
-GET /openapi/memorylake/admin/v1/api-keys/{id}
+GET /openapi/memorylake/admin/v1/api-keys/{api_key_id}
 ```
 
 返回一个 API Key。属于其他团队的 Key 会报告为未找到。
@@ -15,13 +15,13 @@ GET /openapi/memorylake/admin/v1/api-keys/{id}
 
 ### 路径参数
 
-<ParamField path="id" type="string" required>
+<ParamField path="api_key_id" type="string" required>
 API Key 的标识符
 </ParamField>
 
 <RequestExample>
 ```bash cURL
-curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/9d971b8b5813eb1ecceec31354c101b4' \
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/3cb596b9ffbfced70da393d199e32e50' \
   -H 'Authorization: Bearer sk_xxxxxx'
 ```
 </RequestExample>
@@ -30,13 +30,29 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/9d97
 
 <ResponseField name="data" type="object">
 <Expandable title="API Key 对象">
-  <ResponseField name="allowed_ips" type="array">允许使用此 Key 的客户端 IP 或 CIDR 范围。空数组表示不限制。</ResponseField>
+  <ResponseField name="allowed_cidrs" type="array">允许使用此 Key 的客户端 IP 或 CIDR 范围。空数组表示不限制。</ResponseField>
   <ResponseField name="created_at" type="integer">创建时间，Unix 秒级时间戳</ResponseField>
+  <ResponseField name="heartbeat" type="object">
+  实验性的心跳设置，与控制台 API Key 页中的设置相同。
+  <Expandable title="API Key Heartbeat 对象">
+    <ResponseField name="enabled" type="boolean">心跳是否开启</ResponseField>
+    <ResponseField name="timeout_seconds" type="integer">心跳超时秒数。启用时必须在 30 到 90 之间；从未设置时为 0。</ResponseField>
+  </Expandable>
+  </ResponseField>
   <ResponseField name="id" type="string">此 API Key 的稳定标识符</ResponseField>
   <ResponseField name="is_system" type="boolean">平台为自身用途创建的 Key 为 true（例如控制台 Playground）</ResponseField>
   <ResponseField name="key_prefix" type="string">Key 主体的前 8 个字符。读取类端点从不返回完整 Key。</ResponseField>
   <ResponseField name="name" type="string">显示名称</ResponseField>
-  <ResponseField name="status" type="string">Key 的当前状态。可选值：`enabled`、`disabled`、`expired`。</ResponseField>
+  <ResponseField name="resource" type="string">该对象在权限服务中的完整标识 `<product>:<type>:<team>:<id>`。检查权限时原样作为 `resource` 传入，不要自己拼</ResponseField>
+  <ResponseField name="restricted_grants" type="array">该 Key 可使用的受限能力（`billing_spend`）；没有时为空</ResponseField>
+  <ResponseField name="scopes" type="array">
+  该 Key 可以调用的内容（生效的范围，见[创建 API Key](/zh/features/memorylake/api-reference/api-keys/create-api-key)）
+  <Expandable title="API Key Scope 对象">
+    <ResponseField name="access" type="string">read，或 write（包含 read）</ResponseField>
+    <ResponseField name="app_id" type="string">`"*"`（平台 API 以及团队已安装的所有应用）或 `"platform"`（仅平台 API）</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="status" type="string">Key 的当前状态：active（可用）、disabled（已停用）或 expired（已过期）</ResponseField>
   <ResponseField name="backup_group" type="string">备用模型路由分组。省略表示无。</ResponseField>
   <ResponseField name="expires_at" type="integer">过期时间，Unix 秒级时间戳。Key 永不过期时省略。</ResponseField>
   <ResponseField name="group" type="string">此 Key 的请求所使用的模型路由分组。省略 = 所有者自己的分组。</ResponseField>
@@ -61,15 +77,29 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/9d97
   "success": true,
   "message": "Operation completed successfully",
   "data": {
-    "allowed_ips": [
+    "allowed_cidrs": [
       "example"
     ],
     "created_at": 1760000000,
+    "heartbeat": {
+      "enabled": true,
+      "timeout_seconds": 1
+    },
     "id": "40c8c8eba1dca6d1ba4bd63384a16d3c",
     "is_system": true,
     "key_prefix": "f6e5d4c3",
     "name": "Example name",
-    "status": "enabled",
+    "resource": "example",
+    "restricted_grants": [
+      "example"
+    ],
+    "scopes": [
+      {
+        "access": "read",
+        "app_id": "09c68194cc9fe23b8b4ad5f96e9cc0ff"
+      }
+    ],
+    "status": "active",
     "backup_group": "example",
     "expires_at": 1760000000,
     "group": "example",

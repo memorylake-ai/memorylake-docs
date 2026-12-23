@@ -25,6 +25,18 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/subsc
 <ResponseField name="data" type="object">
 <Expandable title="Subscription 对象">
   <ResponseField name="cancel_at_period_end" type="boolean">true 表示订阅在 `current_period_end` 结束，不再续订</ResponseField>
+  <ResponseField name="effective_plan_tier" type="string">当前生效套餐的档位：订阅与赠送中较高的一档（两者都没有时为 free）可选值：`free`、`pro`、`premium`。</ResponseField>
+  <ResponseField name="grant" type="object">
+  平台限时赠送给团队的套餐；没有时为 null。`status` 为 none 时也会返回。团队按赠送套餐与自身订阅中较高的一档生效；赠送的套餐不能由团队更改。
+  <Expandable title="Subscription Grant 对象">
+    <ResponseField name="expires_at" type="integer">赠送结束时间，Unix 秒级时间戳</ResponseField>
+    <ResponseField name="plan_id" type="integer">赠送的套餐</ResponseField>
+    <ResponseField name="plan_name" type="string">赠送的套餐名称</ResponseField>
+    <ResponseField name="plan_tier" type="string">赠送套餐的档位。可选值：`free`、`pro`、`premium`。</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="has_billing_portal" type="boolean">`true` = 该订阅在支付服务商处有客户，可为其打开服务商的账单门户；`status` 为 `none` 时为 `false`</ResponseField>
+  <ResponseField name="has_paid_subscription" type="boolean">`true` = 该订阅经支付服务商计费（此时更换套餐由[预览套餐变更](/zh/features/memorylake/api-reference/billing/preview-plan-change)计价，而不是经结账页发起）；`status` 为 `none` 时为 `false`</ResponseField>
   <ResponseField name="status" type="string">`none` 表示团队没有生效中的订阅；此时其他字段不返回。可选值：`active`、`past_due`、`none`。</ResponseField>
   <ResponseField name="current_period_end" type="integer">当前周期结束时间，Unix 秒级时间戳</ResponseField>
   <ResponseField name="current_period_start" type="integer">当前周期开始时间，Unix 秒级时间戳</ResponseField>
@@ -45,6 +57,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/subsc
     <ResponseField name="tokens_per_cycle" type="integer">每个周期开始时发放的 tokens</ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="remaining_tokens" type="integer">本周期订阅发放额度的剩余 tokens（向下取整）。与 `GET /billing/credit-balance` 不同，发放额度过期后仍照常返回。`status` 为 `none` 时不返回。</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -55,6 +68,15 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/subsc
   "message": "Operation completed successfully",
   "data": {
     "cancel_at_period_end": false,
+    "effective_plan_tier": "free",
+    "grant": {
+      "expires_at": 1760000000,
+      "plan_id": 1,
+      "plan_name": "Example plan",
+      "plan_tier": "free"
+    },
+    "has_billing_portal": true,
+    "has_paid_subscription": true,
     "status": "active",
     "current_period_end": 1760000000,
     "current_period_start": 1760000000,
@@ -68,7 +90,8 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/subsc
       },
       "tier": "free",
       "tokens_per_cycle": 1200000
-    }
+    },
+    "remaining_tokens": 1200000
   }
 }
 ```

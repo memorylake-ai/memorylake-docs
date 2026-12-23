@@ -4,7 +4,7 @@ description: "Sends the delivery's event once more, with the same event id; the 
 ---
 
 ```
-POST /openapi/memorylake/admin/v1/webhooks/{webhook_id}/deliveries/{delivery_id}/resend
+POST /openapi/memorylake/admin/v1/webhooks/{webhook_id}/deliveries/{delivery_id}:resend
 ```
 
 Sends the delivery's event once more, with the same event id; the result is recorded as a new attempt of the same delivery. A disabled webhook must be enabled first (409).
@@ -23,10 +23,17 @@ Identifier of the webhook
 Identifier of the delivery
 </ParamField>
 
+### Headers
+
+<ParamField header="Idempotency-Key" type="string">
+Optional. Retrying with the same value replays the first result instead of sending the event again.
+</ParamField>
+
 <RequestExample>
 ```bash cURL
-curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/16522a01eaa7b9feef48caafb0b487a5/deliveries/86781417b9e7c90df34ec8c367ab1854/resend' \
-  -H 'Authorization: Bearer sk_xxxxxx'
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/16522a01eaa7b9feef48caafb0b487a5/deliveries/86781417b9e7c90df34ec8c367ab1854:resend' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
 ```
 </RequestExample>
 

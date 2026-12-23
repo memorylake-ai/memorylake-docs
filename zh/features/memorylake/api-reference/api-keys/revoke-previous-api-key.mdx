@@ -1,0 +1,132 @@
+---
+title: "停用旧 API Key"
+description: "在带 `old_key_expires_in` 调用 `轮换 API Key` 之后，被替换的 Key 会一直可用到 `previous_key_expires_at`"
+---
+
+```
+POST /openapi/memorylake/admin/v1/api-keys/{api_key_id}:revokePreviousKey
+```
+
+在带 `old_key_expires_in` 调用[轮换 API Key](/zh/features/memorylake/api-reference/api-keys/rotate-api-key)之后，被替换的 Key 会一直可用到 `previous_key_expires_at`。此操作让它立即失效；当前 Key 不受影响。没有仍可用的被替换 Key（已过期，或之前已被终止）时返回 409 `STATE_NOT_READY`，`data.reason` 为 `key_no_previous`。
+
+<Note>
+**所需权限：** `service_account:update`（仅本人的 Key）或 `service_account:update`（全部 Key）
+</Note>
+
+### 路径参数
+
+<ParamField path="api_key_id" type="string" required>
+API Key 的标识符
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/3cb596b9ffbfced70da393d199e32e50:revokePreviousKey' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="API Key 对象">
+  <ResponseField name="allowed_cidrs" type="array">允许使用此 Key 的客户端 IP 或 CIDR 范围。空数组表示不限制。</ResponseField>
+  <ResponseField name="created_at" type="integer">创建时间，Unix 秒级时间戳</ResponseField>
+  <ResponseField name="heartbeat" type="object">
+  实验性的心跳设置，与控制台 API Key 页中的设置相同。
+  <Expandable title="API Key Heartbeat 对象">
+    <ResponseField name="enabled" type="boolean">心跳是否开启</ResponseField>
+    <ResponseField name="timeout_seconds" type="integer">心跳超时秒数。启用时必须在 30 到 90 之间；从未设置时为 0。</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="id" type="string">此 API Key 的稳定标识符</ResponseField>
+  <ResponseField name="is_system" type="boolean">平台为自身用途创建的 Key 为 true（例如控制台 Playground）</ResponseField>
+  <ResponseField name="key_prefix" type="string">Key 主体的前 8 个字符。读取类端点从不返回完整 Key。</ResponseField>
+  <ResponseField name="name" type="string">显示名称</ResponseField>
+  <ResponseField name="resource" type="string">该对象在权限服务中的完整标识 `<product>:<type>:<team>:<id>`。检查权限时原样作为 `resource` 传入，不要自己拼</ResponseField>
+  <ResponseField name="restricted_grants" type="array">该 Key 可使用的受限能力（`billing_spend`）；没有时为空</ResponseField>
+  <ResponseField name="scopes" type="array">
+  该 Key 可以调用的内容（生效的范围，见[创建 API Key](/zh/features/memorylake/api-reference/api-keys/create-api-key)）
+  <Expandable title="API Key Scope 对象">
+    <ResponseField name="access" type="string">read，或 write（包含 read）</ResponseField>
+    <ResponseField name="app_id" type="string">`"*"`（平台 API 以及团队已安装的所有应用）或 `"platform"`（仅平台 API）</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="status" type="string">Key 的当前状态：active（可用）、disabled（已停用）或 expired（已过期）</ResponseField>
+  <ResponseField name="backup_group" type="string">备用模型路由分组。省略表示无。</ResponseField>
+  <ResponseField name="expires_at" type="integer">过期时间，Unix 秒级时间戳。Key 永不过期时省略。</ResponseField>
+  <ResponseField name="group" type="string">此 Key 的请求所使用的模型路由分组。省略 = 所有者自己的分组。</ResponseField>
+  <ResponseField name="key_suffix" type="string">Key 的后 4 个字符，用于在不返回 Key 的情况下核对某人持有的 Key。未保留明文的 Key 省略此字段。</ResponseField>
+  <ResponseField name="last_used_at" type="integer">此 Key 最近一次使用的时间，Unix 秒级时间戳。为近似值——更新有节流，最多可能延迟一小时。从未使用过时省略。</ResponseField>
+  <ResponseField name="owner" type="object">
+  此 Key 代表的成员——其请求携带该成员的权限，用量也计入该成员。为虚拟成员签发的 Key，即为该虚拟成员。账号已不存在时省略。
+  <Expandable title="API Key Owner 对象">
+    <ResponseField name="display_name" type="string">成员的显示名称</ResponseField>
+    <ResponseField name="member_type" type="string">`human` 表示通过邀请加入，`virtual` 表示由所有者/管理员创建的托管身份</ResponseField>
+    <ResponseField name="principal_id" type="string">成员的 `principal_id`（参见 GET /members）</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="previous_key_expires_at" type="integer">带 `old_key_expires_in` 轮换后，被替换的旧 Key 失效的时间，Unix 秒级时间戳。没有仍可用的旧 Key 时省略。</ResponseField>
+  <ResponseField name="read_only" type="boolean">`true` = 只读 Key：创建、更改或删除任何内容的请求都会被拒绝，返回 403 `API_KEY_READ_ONLY`。省略 = 完全访问。</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "allowed_cidrs": [
+      "example"
+    ],
+    "created_at": 1760000000,
+    "heartbeat": {
+      "enabled": true,
+      "timeout_seconds": 1
+    },
+    "id": "40c8c8eba1dca6d1ba4bd63384a16d3c",
+    "is_system": true,
+    "key_prefix": "f6e5d4c3",
+    "name": "Example name",
+    "resource": "example",
+    "restricted_grants": [
+      "example"
+    ],
+    "scopes": [
+      {
+        "access": "read",
+        "app_id": "09c68194cc9fe23b8b4ad5f96e9cc0ff"
+      }
+    ],
+    "status": "active",
+    "backup_group": "example",
+    "expires_at": 1760000000,
+    "group": "example",
+    "key_suffix": "b2a1",
+    "last_used_at": 1760000000,
+    "owner": {
+      "display_name": "Alice",
+      "member_type": "human",
+      "principal_id": "61083f9552ae2ae6bd9105e4e2763c7b"
+    },
+    "previous_key_expires_at": 1760000000,
+    "read_only": false
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `404` | 资源不存在 |
+| `409` | 请求与当前状态冲突，例如重复或已达上限 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

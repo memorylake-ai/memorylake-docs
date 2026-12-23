@@ -4,7 +4,7 @@ description: "再次发送这条投递记录的事件，事件编号不变；结
 ---
 
 ```
-POST /openapi/memorylake/admin/v1/webhooks/{webhook_id}/deliveries/{delivery_id}/resend
+POST /openapi/memorylake/admin/v1/webhooks/{webhook_id}/deliveries/{delivery_id}:resend
 ```
 
 再次发送这条投递记录的事件，事件编号不变；结果记为同一条记录的一次新尝试。Webhook 已停用时需先启用（409）。
@@ -23,10 +23,17 @@ Webhook 的标识
 投递记录的标识
 </ParamField>
 
+### 请求头
+
+<ParamField header="Idempotency-Key" type="string">
+可选。用相同的值重试会重放第一次的结果，而不会再次发送事件。
+</ParamField>
+
 <RequestExample>
 ```bash cURL
-curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/16522a01eaa7b9feef48caafb0b487a5/deliveries/86781417b9e7c90df34ec8c367ab1854/resend' \
-  -H 'Authorization: Bearer sk_xxxxxx'
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/16522a01eaa7b9feef48caafb0b487a5/deliveries/86781417b9e7c90df34ec8c367ab1854:resend' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
 ```
 </RequestExample>
 

@@ -4,7 +4,7 @@ description: "替换密钥内容并仅返回一次新值"
 ---
 
 ```
-POST /openapi/memorylake/admin/v1/api-keys/{id}/rotate
+POST /openapi/memorylake/admin/v1/api-keys/{api_key_id}:rotate
 ```
 
 替换密钥内容并仅返回一次新值。旧值立即失效。重新生成 Key 的人会看到其新值，因此只能重新生成您自己的 Key 和虚拟成员的 Key——他人的 Key 会被拒绝（403 `API_KEY_OF_ANOTHER_MEMBER`），创建人已离开团队的 Key 须先转移（409 `STATE_NOT_READY`），虚拟成员的 Key 需要 `member:manage_virtual`（或所有者身份）且该成员级别低于您（403 `MEMBER_NOT_BELOW_CALLER`）。控制台遵循相同规则。
@@ -22,7 +22,7 @@ POST /openapi/memorylake/admin/v1/api-keys/{id}/rotate
 
 ### 路径参数
 
-<ParamField path="id" type="string" required>
+<ParamField path="api_key_id" type="string" required>
 API Key 的标识符
 </ParamField>
 
@@ -40,7 +40,7 @@ API Key 的标识符
 
 <RequestExample>
 ```bash cURL
-curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/9d971b8b5813eb1ecceec31354c101b4/rotate' \
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/3cb596b9ffbfced70da393d199e32e50:rotate' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0' \
   -H 'Content-Type: application/json' \
@@ -58,7 +58,9 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/9d9
   <ResponseField name="key" type="string">完整的 API Key，包含 `sk-` 前缀。请立即保存——读取类端点不会再返回它。</ResponseField>
   <ResponseField name="key_prefix" type="string">Key 主体的前 8 个字符</ResponseField>
   <ResponseField name="name" type="string">显示名称</ResponseField>
+  <ResponseField name="resource" type="string">该对象在权限服务中的完整标识 `<product>:<type>:<team>:<id>`。检查权限时原样作为 `resource` 传入，不要自己拼</ResponseField>
   <ResponseField name="key_suffix" type="string">Key 的后 4 个字符</ResponseField>
+  <ResponseField name="prev_key_expires_at" type="integer">仅[轮换 API Key](/zh/features/memorylake/api-reference/api-keys/rotate-api-key)，且 `old_key_expires_in` 让上一个 Key 继续可用一段时间时返回：上一个 Key 的失效时间，Unix 秒级时间戳。上一个 Key 立即失效时不返回。</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -72,7 +74,9 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/9d9
     "key": "sk-f6e5d4c3...redacted...b2a1",
     "key_prefix": "f6e5d4c3",
     "name": "Example name",
-    "key_suffix": "b2a1"
+    "resource": "example",
+    "key_suffix": "b2a1",
+    "prev_key_expires_at": 1760000000
   }
 }
 ```

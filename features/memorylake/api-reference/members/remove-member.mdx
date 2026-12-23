@@ -1,18 +1,19 @@
 ---
 title: "Remove Member"
-description: "Removes a member from the team"
+description: "Removes a member from the team — a suspended one too; for a virtual member this deletes it"
 ---
 
 ```
 DELETE /openapi/memorylake/admin/v1/members/{principal_id}
 ```
 
-Removes a member from the team. Their API keys in this team are disabled (not deleted). The team owner cannot be removed, and the caller cannot remove themselves. You can only remove members ranked below you: an admin cannot remove another admin, and nobody but the owner can remove an admin (403 MEMBER_NOT_BELOW_CALLER). A member holding the admin baseline through an access group can be removed only by the owner or a holder of the admin baseline (403 ACCESS_DENIED, data.operation remove_member). The same rules apply in the console.
+Removes a member from the team — a suspended one too; for a virtual member this deletes it. Their API keys in this team are disabled (not deleted), or handed to another member with keys=transfer&to=. member:manage_virtual alone is enough to remove a virtual member. The team owner cannot be removed, and the caller cannot remove themselves. You can only remove members ranked below you: an admin cannot remove another admin, and nobody but the owner can remove an admin (403 MEMBER_NOT_BELOW_CALLER). A member holding the admin baseline through an access group can be removed only by the owner or a holder of the admin baseline (403 ACCESS_DENIED, data.operation remove_member). The same rules apply in the console.
 
 <Note>
-**Permission required:** `member:remove`
+**Permission required:** `member:remove` or `member:manage_virtual`
 
-- When the member is not ranked below you: an admin, or a holder of an admin-level custom role (403 MEMBER_NOT_BELOW_CALLER): team owner only
+- When the member is not a virtual member of this team: `member:remove`
+- When the member is not ranked below you: an admin, or a holder of an admin-level custom primary group (403 MEMBER_NOT_BELOW_CALLER): team owner only
 - Changes that give someone an admin role, or that reduce what an admin can reach, also require the team owner or an admin.
 </Note>
 
@@ -20,6 +21,16 @@ Removes a member from the team. Their API keys in this team are disabled (not de
 
 <ParamField path="principal_id" type="string" required>
 Identifier of the member (`principal_id`)
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="keys" type="string">
+Optional: what to do with the API keys the member created in this team. disable = disable them and mark them as disabled because their creator was removed; transfer = hand them to the member named by to_principal_id, each with a new secret (the old one stops working at once). Omit both keys and to_principal_id to disable them as before. The outcome is in data.keys.
+</ParamField>
+
+<ParamField query="to_principal_id" type="string">
+With keys=transfer only: principal_id of the active member who takes over the keys. When that member cannot take them over the answer is 400 with data.field = to_principal_id and data.reason = not_eligible.
 </ParamField>
 
 ### Headers
@@ -38,12 +49,56 @@ curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members/db
 
 ### Response
 
+<ResponseField name="data" type="object">
+<Expandable title="Remove Member object">
+  <ResponseField name="keys" type="object">
+  Only when keys was sent: what happened to the API keys the member created
+  <Expandable title="Removed Member Keys object">
+    <ResponseField name="action" type="string">The keys value sent. One of: `disable`, `transfer`.</ResponseField>
+    <ResponseField name="disabled" type="integer">Keys disabled</ResponseField>
+    <ResponseField name="items" type="array">
+    One entry per key
+    <Expandable title="Removed Member Key object">
+      <ResponseField name="id" type="integer">Key id</ResponseField>
+      <ResponseField name="name" type="string">Key name</ResponseField>
+      <ResponseField name="rotated" type="boolean">Given a new secret; the old one no longer works</ResponseField>
+      <ResponseField name="transferred" type="boolean">Handed to the receiver</ResponseField>
+    </Expandable>
+    </ResponseField>
+    <ResponseField name="system_disabled" type="integer">Keys that were already disabled by the system and stay so</ResponseField>
+    <ResponseField name="transferred" type="integer">Keys handed to the receiver</ResponseField>
+    <ResponseField name="failed" type="boolean">true when the member was removed but the keys could not be handled; they stay disabled and with the removed member</ResponseField>
+    <ResponseField name="failed_reason" type="string">Why, when failed. One of: `receiver_unavailable`, `error`.</ResponseField>
+    <ResponseField name="to" type="string">The receiver (keys=transfer)</ResponseField>
+  </Expandable>
+  </ResponseField>
+</Expandable>
+</ResponseField>
+
 <ResponseExample>
 ```json Success (200)
 {
   "success": true,
   "message": "Operation completed successfully",
-  "data": {}
+  "data": {
+    "keys": {
+      "action": "disable",
+      "disabled": 1,
+      "items": [
+        {
+          "id": 1,
+          "name": "Example name",
+          "rotated": false,
+          "transferred": false
+        }
+      ],
+      "system_disabled": 1,
+      "transferred": 1,
+      "failed": false,
+      "failed_reason": "receiver_unavailable",
+      "to": "example"
+    }
+  }
 }
 ```
 </ResponseExample>

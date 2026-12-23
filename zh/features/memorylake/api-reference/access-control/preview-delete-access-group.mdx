@@ -1,0 +1,129 @@
+---
+title: "预览删除主组"
+description: "删除自定义主组所涉及的内容：组内成员（一页，可搜索）、以它为基础的组（只要还有就不能删除），以及组内成员可以调入的主组"
+---
+
+```
+GET /openapi/memorylake/admin/v1/access-groups/{group_id}:previewDelete
+```
+
+删除自定义主组所涉及的内容：组内成员（一页，可搜索）、以它为基础的组（只要还有就不能删除），以及组内成员可以调入的主组。其他用户组可直接删除（400）。
+
+<Note>
+**所需权限：** `policy:custom_role_manage`
+</Note>
+
+### 路径参数
+
+<ParamField path="group_id" type="string" required>
+某个自定义主组的 `group_id`
+</ParamField>
+
+### 查询参数
+
+<ParamField query="q" type="string">
+按名称搜索该组成员（可查看联系方式的调用方还可按邮箱搜索）
+</ParamField>
+
+<ParamField query="member_page" type="integer">
+成员列表的页码，从 1 开始（默认 1）（1–1000000）
+</ParamField>
+
+<ParamField query="member_page_size" type="integer">
+每页成员数，1–100（默认 20）
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups/7013fb5c15cfb29411f040967354b8a3:previewDelete' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Access Group Delete Preview 对象">
+  <ResponseField name="access_scope_removed" type="boolean">该组有自己的访问范围（所选实例或禁止访问），会随该组一起删除</ResponseField>
+  <ResponseField name="dependent_group_ids" type="array">以该组为基础的主组；只要还有，该组就不能删除</ResponseField>
+  <ResponseField name="group_id" type="string">用户组</ResponseField>
+  <ResponseField name="member_count" type="integer">组内成员数；删除该组时必须把他们调入另一个主组</ResponseField>
+  <ResponseField name="members" type="array">
+  该组成员中匹配 `q` 的一页
+  <Expandable title="Access Group Delete Member 对象">
+    <ResponseField name="display_name" type="string">显示名称</ResponseField>
+    <ResponseField name="principal_id" type="string">成员</ResponseField>
+    <ResponseField name="suspended" type="boolean">已停用；调入在其恢复后生效</ResponseField>
+    <ResponseField name="virtual" type="boolean">虚拟成员（不能调入管理员级的主组）</ResponseField>
+    <ResponseField name="email" type="string">邮箱，仅对可查看联系方式的调用方返回</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="members_total" type="integer">所有分页中匹配 `q` 的成员数</ResponseField>
+  <ResponseField name="name" type="string">显示名称</ResponseField>
+  <ResponseField name="reassignment_targets" type="array">
+  组内成员可以调入的主组，以及您能否选择每一个
+  <Expandable title="Access Group Reassign Target 对象">
+    <ResponseField name="access_change" type="string">调入该组后成员访问范围的变化：more（变大）、fewer（变小）、same（不变）或 mixed（有增有减）</ResponseField>
+    <ResponseField name="assignable" type="boolean">您能否把成员调入该组</ResponseField>
+    <ResponseField name="group_id" type="string">主组</ResponseField>
+    <ResponseField name="virtual_blocked" type="boolean">虚拟成员不能调入该组（管理员级的组）</ResponseField>
+    <ResponseField name="blocked_reason" type="string">不能的原因：`admin_owner_only`（只有所有者能把成员调入管理员级的组）</ResponseField>
+    <ResponseField name="label_key" type="string">预设组：显示名称的稳定键</ResponseField>
+    <ResponseField name="name" type="string">显示名称（自定义组）</ResponseField>
+  </Expandable>
+  </ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "access_scope_removed": false,
+    "dependent_group_ids": [
+      "0be9843936bcb2ad9ccdb2390325f48b"
+    ],
+    "group_id": "d7a8bf127d443c861c1a5af320bc9b09",
+    "member_count": 1,
+    "members": [
+      {
+        "display_name": "Alice",
+        "principal_id": "42ba9f43deda4f2c1126b28d819e4563",
+        "suspended": false,
+        "virtual": false,
+        "email": "alice@example.com"
+      }
+    ],
+    "members_total": 1,
+    "name": "Example name",
+    "reassignment_targets": [
+      {
+        "access_change": "example",
+        "assignable": false,
+        "group_id": "3f1d687e97abcc605651f031fb48cd95",
+        "virtual_blocked": false,
+        "blocked_reason": "example",
+        "label_key": "example",
+        "name": "Example name"
+      }
+    ]
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `400` | 参数或请求体无效 |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `404` | 资源不存在 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

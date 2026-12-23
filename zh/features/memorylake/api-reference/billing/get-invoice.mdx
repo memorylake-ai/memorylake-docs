@@ -36,6 +36,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoi
   <ResponseField name="invoice_pdf_url" type="string">支付服务商自身的 PDF 链接；服务商尚未提供时为 null。GET /billing/invoices/\{invoice_id\}/pdf 始终在本 API 内直接返回 PDF</ResponseField>
   <ResponseField name="number" type="string">票面上印制的发票号码</ResponseField>
   <ResponseField name="order_id" type="string">其所属的订单（GET /billing/orders/\{order_id\}）；没有时为 null</ResponseField>
+  <ResponseField name="resource" type="string">该对象在权限服务中的完整标识 `<product>:<type>:<team>:<id>`。检查权限时原样作为 `resource` 传入，不要自己拼</ResponseField>
   <ResponseField name="status" type="string">发票状态。可选值：`draft`、`open`、`paid`、`uncollectible`、`void`。</ResponseField>
   <ResponseField name="subtotal" type="object">
   税前合计
@@ -74,6 +75,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/invoi
     "invoice_pdf_url": "https://example.com/invoice_pdf",
     "number": "example",
     "order_id": "98fae70aa1ad919811f9214706e755e1",
+    "resource": "example",
     "status": "draft",
     "subtotal": {
       "amount": 1999,

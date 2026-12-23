@@ -1,6 +1,7 @@
 ---
 title: "Get Usage"
 description: "Returns the current quota snapshot plus consumption over the requested period (at most 92 days)"
+hideFooterPagination: true
 ---
 
 ```
@@ -18,7 +19,7 @@ Returns the current quota snapshot plus consumption over the requested period (a
 ### Query Parameters
 
 <ParamField query="start_date" type="string">
-First day to include, YYYY-MM-DD, in the timezone stated by period.timezone. Defaults to six days before end_date.
+First day to include, YYYY-MM-DD, in the timezone stated by period.timezone. Defaults to days - 1 days before end_date (six days before it unless days is given).
 </ParamField>
 
 <ParamField query="end_date" type="string">
@@ -31,6 +32,18 @@ Set to 1d to also receive buckets: a per-day time series over the period.
 
 <ParamField query="group_by" type="array">
 Repeatable. by_model is always returned for the period; member adds by_member (requires usage:view_all). With bucket_width=1d, each bucket also carries the breakdowns listed here.
+</ParamField>
+
+<ParamField query="kind" type="string">
+Set to model_call to count model calls only: app meters (file processing, memory input and the like) are left out of every figure in the response — totals, by_model, by_member and buckets. Set to app_meter for the opposite: app meters only. Leave it out to count everything.
+</ParamField>
+
+<ParamField query="days" type="integer">
+Length of the period in days, end_date included, when start_date is not given. Defaults to 7. Ignored when start_date is given. (1–92)
+</ParamField>
+
+<ParamField query="member_limit" type="integer">
+With group_by=member, keep only the N largest members in by_member. Usage recorded without a member (empty principal_id) takes no place and is kept. 0 or absent keeps every entry. Per-bucket breakdowns are not cut. (0–1000)
 </ParamField>
 
 <RequestExample>
@@ -48,8 +61,10 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
   Per-model breakdown over the period
   <Expandable title="Usage By Model object">
     <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
-    <ResponseField name="model" type="string">Model name, or the name of a platform metering operation (files_process, memory_input, retrieval_call, search_call)</ResponseField>
+    <ResponseField name="model" type="string">Model name, or the name of an app meter (for example files_process, memory_input, retrieval_call, search_call)</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+    <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
     <ResponseField name="requests" type="integer">Number of requests</ResponseField>
     <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
   </Expandable>
@@ -74,7 +89,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
   Aggregate consumption over the period
   <Expandable title="Usage Totals object">
     <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+    <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
     <ResponseField name="requests" type="integer">Number of requests</ResponseField>
     <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens — the same unit as quota.available_tokens. Covers platform operations too, which carry no prompt/completion tokens.</ResponseField>
   </Expandable>
@@ -85,7 +102,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
     <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
     <ResponseField name="date" type="string">The day, YYYY-MM-DD, in period.timezone</ResponseField>
     <ResponseField name="end_time" type="integer">Bucket end, Unix seconds (exclusive)</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+    <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
     <ResponseField name="requests" type="integer">Number of requests</ResponseField>
     <ResponseField name="start_time" type="integer">Bucket start, Unix seconds (inclusive)</ResponseField>
     <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
@@ -94,18 +113,24 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
     <Expandable title="Usage By Member object">
       <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
       <ResponseField name="display_name" type="string">The member's display name. When none is set, owners and admins get the member's username instead; anyone else gets an empty string</ResponseField>
+      <ResponseField name="left" type="boolean">True when this principal is not an active member of the team today (has left, was removed or is suspended). Their usage in the period still counts. Always false for usage recorded without a member (empty principal_id)</ResponseField>
+      <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
       <ResponseField name="principal_id" type="string">Identifier of the member (`principal_id`). For usage before 2026-05-21, API key usage was recorded under the key's own identity and appears as a separate entry</ResponseField>
       <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+      <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
       <ResponseField name="requests" type="integer">Number of requests</ResponseField>
       <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+      <ResponseField name="member_type" type="string">Same meaning as `member_type`. Omitted when the principal is not a user (usage before 2026-05-21 recorded under an API key's own identity, or without a member). One of: `human`, `virtual`.</ResponseField>
     </Expandable>
     </ResponseField>
     <ResponseField name="by_model" type="array">
     Present when group_by includes model: this day's per-model breakdown
     <Expandable title="Usage By Model object">
       <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
-      <ResponseField name="model" type="string">Model name, or the name of a platform metering operation (files_process, memory_input, retrieval_call, search_call)</ResponseField>
+      <ResponseField name="model" type="string">Model name, or the name of an app meter (for example files_process, memory_input, retrieval_call, search_call)</ResponseField>
+      <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
       <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+      <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
       <ResponseField name="requests" type="integer">Number of requests</ResponseField>
       <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
     </Expandable>
@@ -117,10 +142,14 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
   <Expandable title="Usage By Member object">
     <ResponseField name="completion_tokens" type="integer">Completion tokens produced</ResponseField>
     <ResponseField name="display_name" type="string">The member's display name. When none is set, owners and admins get the member's username instead; anyone else gets an empty string</ResponseField>
+    <ResponseField name="left" type="boolean">True when this principal is not an active member of the team today (has left, was removed or is suspended). Their usage in the period still counts. Always false for usage recorded without a member (empty principal_id)</ResponseField>
+    <ResponseField name="model_call_requests" type="integer">Requests that were model calls: requests without app meters (file processing, memory input and the like). Equal to requests with kind=model_call, 0 with kind=app_meter</ResponseField>
     <ResponseField name="principal_id" type="string">Identifier of the member (`principal_id`). For usage before 2026-05-21, API key usage was recorded under the key's own identity and appears as a separate entry</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">Prompt tokens consumed</ResponseField>
+    <ResponseField name="quota" type="integer">The consumption in internal quota units (the value used_tokens is derived from). For SDK conversion only; show tokens.</ResponseField>
     <ResponseField name="requests" type="integer">Number of requests</ResponseField>
     <ResponseField name="used_tokens" type="integer">Consumption charged against the balance, in tokens</ResponseField>
+    <ResponseField name="member_type" type="string">Same meaning as `member_type`. Omitted when the principal is not a user (usage before 2026-05-21 recorded under an API key's own identity, or without a member). One of: `human`, `virtual`.</ResponseField>
   </Expandable>
   </ResponseField>
 </Expandable>
@@ -136,7 +165,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
       {
         "completion_tokens": 1200000,
         "model": "example",
+        "model_call_requests": 1,
         "prompt_tokens": 1200000,
+        "quota": 1,
         "requests": 1,
         "used_tokens": 1200000
       }
@@ -153,7 +184,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
     "scope": "team",
     "totals": {
       "completion_tokens": 1200000,
+      "model_call_requests": 1,
       "prompt_tokens": 1200000,
+      "quota": 1,
       "requests": 1,
       "used_tokens": 1200000
     },
@@ -162,7 +195,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
         "completion_tokens": 1200000,
         "date": "example",
         "end_time": 1760000000,
+        "model_call_requests": 1,
         "prompt_tokens": 1200000,
+        "quota": 1,
         "requests": 1,
         "start_time": 1760000000,
         "used_tokens": 1200000,
@@ -170,17 +205,23 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
           {
             "completion_tokens": 1200000,
             "display_name": "Alice",
+            "left": false,
+            "model_call_requests": 1,
             "principal_id": "7eccf77fb75500eaacca3ce819c381f0",
             "prompt_tokens": 1200000,
+            "quota": 1,
             "requests": 1,
-            "used_tokens": 1200000
+            "used_tokens": 1200000,
+            "member_type": "human"
           }
         ],
         "by_model": [
           {
             "completion_tokens": 1200000,
             "model": "example",
+            "model_call_requests": 1,
             "prompt_tokens": 1200000,
+            "quota": 1,
             "requests": 1,
             "used_tokens": 1200000
           }
@@ -191,10 +232,14 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage' \
       {
         "completion_tokens": 1200000,
         "display_name": "Alice",
+        "left": false,
+        "model_call_requests": 1,
         "principal_id": "7eccf77fb75500eaacca3ce819c381f0",
         "prompt_tokens": 1200000,
+        "quota": 1,
         "requests": 1,
-        "used_tokens": 1200000
+        "used_tokens": 1200000,
+        "member_type": "human"
       }
     ]
   }

@@ -9,14 +9,18 @@ GET /openapi/memorylake/admin/v1/access-groups/{group_id}/members
 
 Lists the members of an access group.
 
+Primary groups: lists the members whose role is this group (the same list as [List Members](/features/memorylake/api-reference/members/list-members) with role). Any member may list them.
+
 <Note>
-**Permission required:** `access_group:view`
+**Permission required:** depends on what you send:
+
+- When `group_id` is not a primary group: `access_group:view`
 </Note>
 
 ### Path Parameters
 
 <ParamField path="group_id" type="string" required>
-Identifier
+Identifier. For a primary group it is the value the role field of members, invitations and virtual members takes (tenant_owner, tenant_admin, tenant_member or a custom key)
 </ParamField>
 
 ### Query Parameters
@@ -29,6 +33,10 @@ Page size, 1–100 (default 20)
 Token from the previous page
 </ParamField>
 
+<ParamField query="page" type="integer">
+1-based page number, an alternative to continuation_token for callers that page by number (the response total gives the page count). Send one or the other, not both; with neither you get the first page. Like the token, it pages by offset: rows created or deleted while you page can make a row appear twice or not at all. (1–1000000)
+</ParamField>
+
 <RequestExample>
 ```bash cURL
 curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups/7013fb5c15cfb29411f040967354b8a3/members' \
@@ -39,12 +47,14 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
 ### Response
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Access Group Member object">
+<Expandable title="Access Group Member List object">
   <ResponseField name="items" type="array">
   List of items in the current page
   <Expandable title="Access Group Member object">
     <ResponseField name="display_name" type="string">Display name</ResponseField>
     <ResponseField name="principal_id" type="string">The member (`principal_id`)</ResponseField>
+    <ResponseField name="email" type="string">Only returned to team owners and admins</ResponseField>
+    <ResponseField name="username" type="string">Only returned to team owners and admins</ResponseField>
   </Expandable>
   </ResponseField>
   <ResponseField name="continuation_token" type="string">Token to fetch the next page; absent on the last page</ResponseField>
@@ -61,7 +71,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
     "items": [
       {
         "display_name": "Alice",
-        "principal_id": "49b644614e94aee28676b2896c65cb75"
+        "principal_id": "49b644614e94aee28676b2896c65cb75",
+        "email": "alice@example.com",
+        "username": "alice"
       }
     ],
     "continuation_token": "eyJvZmZzZXQiOjIwfQ",

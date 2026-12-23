@@ -10,6 +10,10 @@ DELETE /openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}/scope-g
 
 针对数据库连接、数据源和分析模型的[撤销访问权限](/zh/features/memorylake/api-reference/access-control/revoke-scope)。
 
+<Warning>
+已弃用。在公布停用日期之前该接口照常可用，响应会带 `Deprecation` 头。请改用[按资源管理访问权限](/zh/features/memorylake/api-reference/access-control/manage-resource-access)中的接口，参见[从早先的资源访问接口迁移](/zh/features/memorylake/api-reference/access-control/migrate-resource-access)。
+</Warning>
+
 | `resource_type` | `resource_id` 取值 | 所需权限 |
 |---|---|---|
 | `db-connections` | `connection_id` | `dbconn:assign`（作用于 `connection_id`）或 `member:set_scope`（`subject_type` 为 `members` 时）或 `access_group:manage`（`subject_type` 为 `access-groups` 时）<br />同时需要：`dbconn:assign`（作用于 `connection_id`）或 `access_group:view`<br />同时需要：`dbconn:read`（作用于 `connection_id`） |

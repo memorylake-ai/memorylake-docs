@@ -1,0 +1,154 @@
+---
+title: "Migrating to the December 2026 API"
+description: "What changed in the team management endpoints on December 22, 2026: old form, new form, and how long the old form works"
+---
+
+The team management endpoints changed on December 22, 2026. This page lists each change with the old form, the new form and whether the old form still works. It covers paths under `/openapi/memorylake/admin/v1` and `/openapi/platform/v1`. The changes do not apply to the endpoints under `/openapi/memorylake/api`.
+
+## At a glance
+
+| Change | Does the old form still work? | What to do |
+|---|---|---|
+| [Action paths](#action-paths) use a colon | Yes, until February 28, 2027 at the latest | Switch before then |
+| [Query parameters](#query-parameters) renamed | Yes, until February 28, 2027 at the latest | Switch before then |
+| [Roles](#roles) are now primary groups | **No** | Change your code now |
+| [Audit logs](#audit-logs) moved | **No** | Change your code now |
+| [Create Team](#create-team) no longer issues a key or installs apps | **No** | Change your code now |
+| [Status values](#status-values) renamed | **No** | Change your code now |
+| [Fields](#fields) renamed | **No** | Change your code now |
+
+Responses to an old form that still works carry a `Deprecation` header. Log these responses to find the calls you still have to change.
+
+## Action paths
+
+Actions are now written after a colon instead of a slash. The old paths work until February 28, 2027 at the latest.
+
+Paths are relative to `/openapi/memorylake/admin/v1`, or to `/openapi/platform/v1/teams/{team}`.
+
+| Old | New |
+|---|---|
+| `POST /api-keys/{api_key_id}/rotate` | `POST /api-keys/{api_key_id}:rotate` |
+| `POST /api-keys/{api_key_id}/revoke-previous-key` | `POST /api-keys/{api_key_id}:revokePreviousKey` |
+| `POST /api-keys/{api_key_id}/transfer` | `POST /api-keys/{api_key_id}:transfer` |
+| `GET /billing/subscription/plan-change-preview` | `GET /billing/subscription:previewPlanChange` |
+| `POST /webhooks/{webhook_id}/enable` | `POST /webhooks/{webhook_id}:enable` |
+| `POST /webhooks/{webhook_id}/disable` | `POST /webhooks/{webhook_id}:disable` |
+| `POST /webhooks/{webhook_id}/rotate-secret` | `POST /webhooks/{webhook_id}:rotateSecret` |
+| `POST /webhooks/{webhook_id}/test` | `POST /webhooks/{webhook_id}:test` |
+| `POST /webhooks/{webhook_id}/deliveries/{delivery_id}/resend` | `POST /webhooks/{webhook_id}/deliveries/{delivery_id}:resend` |
+
+Transferring ownership differs between the two prefixes:
+
+| Old | New |
+|---|---|
+| `POST /openapi/memorylake/admin/v1/team/transfer-ownership` | `POST /openapi/memorylake/admin/v1/team:transferOwnership` |
+| `POST /openapi/platform/v1/teams/{team}/transfer-ownership` | `POST /openapi/platform/v1/teams/{team}:transferOwnership` |
+
+These exist only under `/openapi/platform/v1/teams/{team}`:
+
+| Old | New |
+|---|---|
+| `GET /members/batch-get` | `GET /members:batchGet` |
+| `POST /members/{principal_id}/access-scope/change-preview` | `POST /members/{principal_id}/access-scope:previewChange` |
+| `POST /members/{principal_id}/access-scope/denial-preview` | `POST /members/{principal_id}/access-scope:previewDenials` |
+| `POST /deferred-operations/{id}/cancel` | `POST /deferred-operations/{id}:cancel` |
+| `GET /access/resources/{type}/{id}/explain` | `GET /access/resources/{type}/{id}:explain` |
+| `POST /access/resources/{type}/{id}/grants/batch` | `POST /access/resources/{type}/{id}/grants:batchCreate` |
+| `GET /access/resources/{type}/{id}/grants/{subject_kind}/{subject_id}/delete-preview` | `GET /access/resources/{type}/{id}/grants/{subject_kind}/{subject_id}:previewDelete` |
+| `GET /access/resources/{type}/{id}/denial-preview` | `GET /access/resources/{type}/{id}/denials:previewCreate` |
+| `GET /access/resources/{type}/{id}/denials/{principal_id}/delete-preview` | `GET /access/resources/{type}/{id}/denials/{principal_id}:previewDelete` |
+| `GET /access/resources/{type}/{id}/general-access/preview` | `GET /access/resources/{type}/{id}/general-access:preview` |
+
+## Query parameters
+
+The old names work until February 28, 2027 at the latest. A request that uses one gets an `X-Deprecated-Params` response header naming it. Sending the old and the new name with different values is refused with `400 INVALID_ARGUMENT` and `data.reason` `conflicting_parameters`.
+
+| Endpoint | Old | New |
+|---|---|---|
+| [List Members](/features/memorylake/api-reference/members/list-members) | `name_fuzzy` | `q` |
+| [List API Keys](/features/memorylake/api-reference/api-keys/list-api-keys) | `name_fuzzy` | `q` |
+| [List API Key Transfer Candidates](/features/memorylake/api-reference/api-keys/list-api-key-transfer-candidates) | `keyword` | `q` |
+| [Remove Member](/features/memorylake/api-reference/members/remove-member) | `to` | `to_principal_id` |
+
+This does not affect `name_fuzzy` on the endpoints under `/openapi/memorylake/api`.
+
+## Roles
+
+Roles are now [primary groups](/features/memorylake/api-reference/access-control/overview#how-access-is-decided): access groups with `primary` set to `true`. The role endpoints are gone. The `role` field of members and invitations stays, and takes the same values: a primary group's `group_id` is what the role's `key` was.
+
+| Old (removed) | New |
+|---|---|
+| `GET /roles` | [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with `primary=true` |
+| `GET /roles/{role_key}` | [Get Access Group](/features/memorylake/api-reference/access-control/get-access-group); its permissions are in `role_permissions` |
+| `POST /roles` | [Create Access Group](/features/memorylake/api-reference/access-control/create-access-group) with `primary: true` |
+| `PATCH /roles/{role_key}` | [Update Access Group](/features/memorylake/api-reference/access-control/update-access-group) |
+| `DELETE /roles/{role_key}` | [Delete Access Group](/features/memorylake/api-reference/access-control/delete-access-group); with `reassign_to` it also moves the members to another primary group |
+| `GET /roles/{role_key}/access-scope` | [Get Access Group Access Scope](/features/memorylake/api-reference/access-control/get-access-group-access-scope) |
+| `PUT /roles/{role_key}/access-scope` | [Set Access Group Access Scope](/features/memorylake/api-reference/access-control/set-access-group-access-scope) |
+
+| Old role field | New group field |
+|---|---|
+| `key` | `group_id` |
+| `label` | `name` |
+| `built_in` | `kind`: `preset` or `custom` |
+| `managed_by_app` | `managed_by_app_id` |
+
+In [permission rules](/features/memorylake/api-reference/access-control/create-permission-rules), `subject_type` `role` is now `group`, in requests, filters and responses.
+
+[List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) without `primary` returns the other groups only, as before.
+
+## Audit logs
+
+`GET /openapi/memorylake/admin/v1/audit-logs` is gone. Use [List Audit Events](/features/memorylake/api-reference/audit/list-audit-events), which exists only under `/openapi/platform/v1`:
+
+```bash
+curl -X GET 'https://app.memorylake.ai/openapi/platform/v1/teams/<team>/audit-events?category=management' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+
+The permissions, the 7-day default window, the 92-day limit and the rate limit are the same. To filter by several values, separate them with commas (`action=member:change_role,member:remove`) instead of repeating the parameter.
+
+| Old event field | New event field |
+|---|---|
+| `created_at` | `occurred_at` |
+| `target` | `targets`, a list |
+| `ip_address` | `context.ip` |
+| `request_id` | `context.request_id` |
+
+`actor.type` has more values than before: besides `user`, `api_key` and `system`, it can be `app` or `platform`.
+
+## Create Team
+
+[Create Team](/features/memorylake/api-reference/team/create-team) changed in two ways:
+
+- **No API key.** `issue_api_key` and `api_key_name` are gone from the request, and `api_key` from the response. Sending `issue_api_key: true` is refused with `400`. Create the new team's keys in the console.
+- **No automatic installation.** Name the apps to install in `install_app_ids`. [List Default Apps](/features/memorylake/api-reference/apps/list-default-apps) returns the suggested ones. An app that cannot be installed is refused with `422` and `data.reason` `install_app_not_installable`, and no team is created.
+
+## Status values
+
+| Object | Old | New |
+|---|---|---|
+| API key `status`, in responses, updates and the list filter | `enabled` | `active` |
+| Member `status` | `inactive` | `suspended` |
+| Team `type` | `org` | `team` |
+| Webhook `status` | `enabled` | `active` |
+| Webhook `status` | `auto_disabled` | `disabled`, with `disabled_reason` `consecutive_failures` |
+
+A webhook that someone turned off has `status` `disabled` and `disabled_reason` `manual`.
+
+## Fields
+
+| Where | Old | New |
+|---|---|---|
+| API key, in requests and responses | `allowed_ips` | `allowed_cidrs` |
+
+Sending `allowed_ips` is refused with `400`, and `data.field` names it.
+
+## What is new
+
+- [Suspend](/features/memorylake/api-reference/members/suspend-member) and [restore](/features/memorylake/api-reference/members/restore-member) a member.
+- [Resend an invitation](/features/memorylake/api-reference/invitations/resend-invitation).
+- [Move members into a primary group](/features/memorylake/api-reference/access-control/move-access-group-members), with a preview.
+- Limit what an API key may call with `scopes`. See [Create API Key](/features/memorylake/api-reference/api-keys/create-api-key).
+- Choose whether a workspace grant covers what the workspace contains, with `scope`. If you leave it out, the grant covers everything in the workspace, as before. See [Workspace grants](/features/memorylake/api-reference/access-control/manage-resource-access#workspace-grants).
+- Most objects carry `resource`, their full identifier. Pass it unchanged to [Check Access](/features/memorylake/api-reference/access-control/check-access).

@@ -10,6 +10,10 @@ GET /openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}/permission
 
 针对数据库连接、数据源和分析模型的[列出可选权限级别](/zh/features/memorylake/api-reference/access-control/list-permission-level-options)。
 
+<Warning>
+已弃用。在公布停用日期之前该接口照常可用，响应会带 `Deprecation` 头。请改用[按资源管理访问权限](/zh/features/memorylake/api-reference/access-control/manage-resource-access)中的接口，参见[从早先的资源访问接口迁移](/zh/features/memorylake/api-reference/access-control/migrate-resource-access)。
+</Warning>
+
 | `resource_type` | `resource_id` 取值 | 所需权限 |
 |---|---|---|
 | `db-connections` | `connection_id` | `dbconn:assign`（作用于 `connection_id`）<br />同时需要：`dbconn:read`（作用于 `connection_id`） |

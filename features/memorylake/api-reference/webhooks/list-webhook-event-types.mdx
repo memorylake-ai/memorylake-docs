@@ -30,6 +30,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/even
     <ResponseField name="type" type="string">Event type, as it appears in the type field of a delivery</ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="groups" type="array">Group names in display order (api_key, member, balance, subscription, export); more may be added</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -44,6 +45,9 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/even
         "group": "api_key",
         "type": "example"
       }
+    ],
+    "groups": [
+      "example"
     ]
   }
 }

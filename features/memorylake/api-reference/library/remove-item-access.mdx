@@ -1,13 +1,13 @@
 ---
 title: "Remove Item Access"
-description: "Take away the access set on a Library item for a member, a role, an access group or everyone"
+description: "Take away the access set on a Library item for a member, a primary group, an access group or everyone"
 ---
 
 ```
 DELETE /openapi/memorylake/api/v1/drives/items/{item_id}/access?subject_type={type}&subject_id={id}
 ```
 
-Takes away the access set directly on a file or folder for a member, a role, an access group or everyone. Access inherited from the folders above stays. Removing access that is not there changes nothing.
+Takes away the access set directly on a file or folder for a member, a primary group, an access group or everyone. Access inherited from the folders above stays. Removing access that is not there changes nothing.
 
 The subject and the reason go in the query string, not in a body, because many HTTP clients drop the body of a `DELETE`. So `reason` ends up in access logs along with the URL: put nothing sensitive in it.
 
@@ -34,7 +34,7 @@ ID of the file or folder. Aliases such as `MY_SPACE` are not accepted.
 </ParamField>
 
 <ParamField query="subject_id" type="string">
-As `subject.id` in the access: a member's `principal_id`, a role's `key` or an access group's `group_id`, exactly as the lists give them. Omit it for `all`.
+As `subject.id` in the access: a member's `principal_id`, or a primary group's or access group's `group_id`, exactly as the lists give them. Omit it for `all`.
 </ParamField>
 
 <ParamField query="reason" type="string">

@@ -4,7 +4,7 @@ description: "Deletes an API key"
 ---
 
 ```
-DELETE /openapi/memorylake/admin/v1/api-keys/{id}
+DELETE /openapi/memorylake/admin/v1/api-keys/{api_key_id}
 ```
 
 Deletes an API key. The key used to make the request cannot revoke itself.
@@ -15,7 +15,7 @@ Deletes an API key. The key used to make the request cannot revoke itself.
 
 ### Path Parameters
 
-<ParamField path="id" type="string" required>
+<ParamField path="api_key_id" type="string" required>
 Identifier of the API key
 </ParamField>
 
@@ -27,7 +27,7 @@ Optional. Retrying with the same value replays the first result.
 
 <RequestExample>
 ```bash cURL
-curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/9d971b8b5813eb1ecceec31354c101b4' \
+curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/api-keys/3cb596b9ffbfced70da393d199e32e50' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
 ```

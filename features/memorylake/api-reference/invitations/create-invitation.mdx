@@ -7,12 +7,12 @@ description: "Creates an invitation and emails the invitee"
 POST /openapi/memorylake/admin/v1/invitations
 ```
 
-Creates an invitation and emails the invitee. One live invitation per email per team: if a pending one exists, revoke it first — re-inviting is revoke + create (there is no resend endpoint). Invitation emails expire after 7 days. Creation is capped per team per 24 hours; the cap counts created invitations, and 429 responses carry Retry-After. An admin-level role (GET /roles, admin_grant_only) can be invited only by the owner (403 ROLE_REQUIRES_OWNER), the same rule as a role change and as the console.
+Creates an invitation and emails the invitee. One live invitation per email per team: if a pending one exists, revoke it first — to send its email again instead, use [Resend Invitation](/features/memorylake/api-reference/invitations/resend-invitation). Invitation emails expire after 7 days. Creation is capped per team per 24 hours; the cap counts created invitations, and 429 responses carry Retry-After. An admin-level role (one marked `admin_grant_only` in [List Access Groups](/features/memorylake/api-reference/access-control/list-access-groups) with `primary=true`) can be invited only by the owner (403 ROLE_REQUIRES_OWNER), the same rule as a role change and as the console.
 
 <Note>
 **Permission required:** `member:invite`
 
-- When the role assigned is admin-level: tenant_admin, or a custom role holding any admin-only team action: team owner only
+- When the role assigned is admin-level: tenant_admin, or a custom primary group holding any admin-only team action: team owner only
 </Note>
 
 ### Headers
@@ -28,7 +28,7 @@ Invitee email address. One live invitation per address per team.
 </ParamField>
 
 <ParamField body="role" type="string" required>
-Role the invitee will hold on acceptance: tenant_admin, tenant_member, or a custom role key of this team. The owner role cannot be invited.
+Role the invitee will hold on acceptance: tenant_admin, tenant_member, or the `group_id` of a custom primary group of this team. The owner role cannot be invited.
 </ParamField>
 
 <RequestExample>
@@ -52,7 +52,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/invitations'
   <ResponseField name="email" type="string">Invitee email address (normalised to lowercase)</ResponseField>
   <ResponseField name="expires_at" type="integer">Expiry time of the current invitation email, Unix seconds</ResponseField>
   <ResponseField name="id" type="string">Stable identifier of this invitation</ResponseField>
-  <ResponseField name="role" type="string">Role the invitee will hold on acceptance: tenant_admin | tenant_member | &lt;custom role&gt;</ResponseField>
+  <ResponseField name="role" type="string">Role the invitee will hold on acceptance: tenant_admin | tenant_member | &lt;custom primary group&gt;</ResponseField>
   <ResponseField name="status" type="string">Invitation state. One of: `pending`, `accepted`, `rejected`, `expired`, `revoked`.</ResponseField>
   <ResponseField name="accepted_at" type="integer">Acceptance time, Unix seconds. Present only when accepted.</ResponseField>
   <ResponseField name="accepted_principal_id" type="string">principal_id of the member this invitation produced. Present only when accepted.</ResponseField>

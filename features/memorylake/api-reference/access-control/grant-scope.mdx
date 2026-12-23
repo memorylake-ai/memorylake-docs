@@ -9,6 +9,10 @@ PUT /openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}/scope-gran
 
 Adds the resource to the access scope of a member or access group whose scope is restricted for this resource type, so they can reach it with the permissions they already have.
 
+<Warning>
+Deprecated. This operation keeps working until a removal date is announced, and its responses carry a `Deprecation` header. Use the operations in [Manage Access to a Resource](/features/memorylake/api-reference/access-control/manage-resource-access) instead; see [Migrating from the Earlier Resource Access Operations](/features/memorylake/api-reference/access-control/migrate-resource-access).
+</Warning>
+
 | `resource_type` | `resource_id` is | Permission |
 |---|---|---|
 | `workspaces` | `workspace_id` | `workspace:assign` on `workspace_id` or `member:set_scope` (when `subject_type` is `members`) or `access_group:manage` (when `subject_type` is `access-groups`)<br />Also required: `workspace:assign` on `workspace_id` or `access_group:view`<br />Also required: `workspace:read` on `workspace_id` |

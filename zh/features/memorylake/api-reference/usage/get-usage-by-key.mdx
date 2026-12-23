@@ -1,0 +1,137 @@
+---
+title: "按 API Key 获取用量"
+description: "把某个产品最近若干天（含今天，截至此刻）的消耗按来源拆分：消耗最多的若干 API Key、其余 Key 的合计、网页控制台，以及未记录来源的消耗"
+---
+
+```
+GET /openapi/memorylake/admin/v1/usage/by-key
+```
+
+把某个产品最近若干天（含今天，截至此刻）的消耗按来源拆分：消耗最多的若干 API Key、其余 Key 的合计、网页控制台，以及未记录来源的消耗。口径规则同[获取用量](/zh/features/memorylake/api-reference/usage/get-usage)：持有 `usage:view_all` 时为整个团队，否则为调用方本人的用量。本部署无法区分来源时，`tracked` 为 `false`，不返回其他内容。
+
+<Note>
+**所需权限：** `usage:view_all`（全团队）或 `usage:view_self`（仅本人）
+</Note>
+
+### 查询参数
+
+<ParamField query="product" type="string" required>
+要拆分哪个产品的消耗：`memorylake`（记忆与文件操作）或 `router`（经模型网关的模型调用）。
+</ParamField>
+
+<ParamField query="days" type="integer">
+时段的天数，含今天（截至此刻），按用量时区（Asia/Shanghai）划分日期。默认为 7。（1–92）
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/usage/by-key?product=example' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Usage By Key 对象">
+  <ResponseField name="scope" type="string">数据覆盖的消耗范围：`team`（调用方持有 `usage:view_all`）或 `self`（仅持有 `usage:view_self`——调用方本人的用量，包括其 API Key；2026-05-21 之前的 API Key 用量记录在 Key 本身名下，不计入 `self` 数据）</ResponseField>
+  <ResponseField name="tracked" type="boolean">本部署无法区分来源时（请求追踪未开启）为 `false`；此时不返回其他字段</ResponseField>
+  <ResponseField name="days" type="integer">时段的天数，含今天</ResponseField>
+  <ResponseField name="keys" type="array">
+  消耗最多的 Key，从大到小，最多 10 个
+  <Expandable title="Usage By Key Entry 对象">
+    <ResponseField name="key_id" type="integer">该 Key 的 ID（`id`）</ResponseField>
+    <ResponseField name="requests" type="integer">请求数</ResponseField>
+    <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+    <ResponseField name="deleted" type="boolean">该 Key 已被删除时为 `true`</ResponseField>
+    <ResponseField name="name" type="string">该 Key 的名称；已找不到时不返回</ResponseField>
+    <ResponseField name="state" type="string">该 Key 的当前状态，同[列出 API Key](/zh/features/memorylake/api-reference/api-keys/list-api-keys)的返回；已删除的 Key 不返回</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="others" type="object">
+  未列在 `keys` 中的其余 Key 的合计
+  <Expandable title="Usage Source Totals 对象">
+    <ResponseField name="requests" type="integer">请求数</ResponseField>
+    <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="others_count" type="integer">时段内另有多少个 Key 产生了消耗（合计在 `others` 中）</ResponseField>
+  <ResponseField name="product" type="string">所查询的产品。可选值：`memorylake`、`router`。</ResponseField>
+  <ResponseField name="total" type="object">
+  该产品在时段内的全部消耗：Key、其余 Key、网页与未记录来源的合计
+  <Expandable title="Usage Source Totals 对象">
+    <ResponseField name="requests" type="integer">请求数</ResponseField>
+    <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="unrecorded" type="object">
+  未记录来源的消耗（包括较早的记录）
+  <Expandable title="Usage Source Totals 对象">
+    <ResponseField name="requests" type="integer">请求数</ResponseField>
+    <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="web" type="object">
+  来自网页控制台的消耗
+  <Expandable title="Usage Source Totals 对象">
+    <ResponseField name="requests" type="integer">请求数</ResponseField>
+    <ResponseField name="used_tokens" type="integer">从余额中扣除的消耗，单位为 tokens</ResponseField>
+  </Expandable>
+  </ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "scope": "team",
+    "tracked": false,
+    "days": 1,
+    "keys": [
+      {
+        "key_id": 1,
+        "requests": 1,
+        "used_tokens": 1200000,
+        "deleted": false,
+        "name": "Example name",
+        "state": "example"
+      }
+    ],
+    "others": {
+      "requests": 1,
+      "used_tokens": 1200000
+    },
+    "others_count": 1,
+    "product": "memorylake",
+    "total": {
+      "requests": 1,
+      "used_tokens": 1200000
+    },
+    "unrecorded": {
+      "requests": 1,
+      "used_tokens": 1200000
+    },
+    "web": {
+      "requests": 1,
+      "used_tokens": 1200000
+    }
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `400` | 参数或请求体无效 |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |

@@ -94,11 +94,11 @@ response without guessing:
   (see [Delete Item](/features/memorylake/api-reference/library/delete-item#retrying)).
 </Note>
 
-On team, member, invitation, API key, access-control, usage, billing and IM integration endpoints, a missing permission is answered with `403`, `ACCESS_DENIED` and the message `permission denied`, without a `data` object; the permission each endpoint needs is listed on its page.
+On team, member, invitation, API key, access-control, usage, audit log, billing, webhook and IM integration endpoints, a missing permission is answered with `403`, `ACCESS_DENIED` and the message `permission denied`, without a `data` object; the permission each endpoint needs is listed on its page.
 
 ### Refusals that protect an admin
 
-Some changes would give someone an admin role, or take access away from an admin. Only the team owner or an admin can make them; anyone else gets `403` with `ACCESS_DENIED`, and `data.operation` names the change instead of a missing permission:
+Some changes would put someone in an admin-level group, or take access away from an admin. Only the team owner or an admin can make them; anyone else gets `403` with `ACCESS_DENIED`, and `data.operation` names the change instead of a missing permission:
 
 ```json
 {
@@ -126,7 +126,7 @@ Some changes would give someone an admin role, or take access away from an admin
 | `DRIVE_PERSONAL_ACCOUNT_NO_GRANTS` | Access to items cannot be changed in a personal account, which has only its owner |
 | `DRIVE_SYSTEM_GRANT_LOCKED` | The access was set by the system and cannot be changed or removed here |
 | `DRIVE_GRANT_EXCEEDS_OWN_PERMISSIONS` | The access would give an action you don't have on the item yourself. See `capabilities.grantable` in [Get Item Access](/features/memorylake/api-reference/library/get-item-access) |
-| `DRIVE_GRANTEE_NOT_MEMBER` | The member, role or access group to grant access to is not in the team |
+| `DRIVE_GRANTEE_NOT_MEMBER` | The member, primary group or access group to grant access to is not in the team |
 | `INVALID_ARGUMENT` | Invalid input: parameter validation, type mismatch, or malformed body |
 | `CONNECTOR_NOT_LINKED` | Third-party connector (WPS, Lark, etc.) not yet authorized |
 | `STATE_NOT_READY` | Resource exists but its current state does not allow the operation |
@@ -147,6 +147,15 @@ Some changes would give someone an admin role, or take access away from an admin
 | `SKILL_NOT_USABLE` | An agent or agent version referenced a skill that has not passed security review, does not exist, or has no package yet |
 | `ACTOR_INACTIVE` | The actor or agent has been deleted. It is still listed in the workspace and its memories stay readable, but it can no longer take part in writes |
 | `AGENT_OPERATION_NOT_SUPPORTED` | The operation needs an agent whose runtime MemoryLake hosts: versions, forking and A2A are only available for `INTERNAL` agents, not `EXTERNAL` ones. Unlike `STATE_NOT_READY`, retrying will not help |
+| `ALREADY_EXISTS` | The name is already taken, for example by another access group of the team. `data.field` names the field |
+| `PRECONDITION_FAILED` | The `If-Match` value no longer matches: read the resource again before you write |
+| `MEMBER_NOT_BELOW_CALLER` | You can only change members ranked below you |
+| `ROLE_REQUIRES_OWNER` | Only the team owner can put someone in an admin-level primary group |
+| `ROLE_NOT_FOR_VIRTUAL_MEMBER` | A virtual member cannot be in an admin-level primary group |
+| `ROLE_VERSION_CONFLICT` | Someone changed the member's primary group since you read it. Read it again and retry |
+| `ROLE_IN_USE` | The primary group's members changed since you confirmed the deletion. `data.member_count` is the number now |
+| `GRANT_EXCEEDS_CALLER` | The change would give permissions you do not hold yourself |
+| `APP_NOT_INSTALLED` | The app this endpoint belongs to is not installed in the team |
 | `TENANT_CREATION_LIMIT_REACHED` | The key's owner already has as many teams as they may create |
 | `ORG_TENANT_CREATION_DISABLED` | Creating teams is not available on this deployment |
 | `AUTHORIZATION_UNAVAILABLE` | Permissions could not be checked right now. This is not a refusal: wait a few seconds and send the same request again |

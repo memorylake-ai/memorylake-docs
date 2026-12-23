@@ -15,7 +15,7 @@ A team space turns collective activity into **organizational memory** that maint
 
 <Steps>
 <Step title="Create the team and invite members">
-Create a team in the console and invite colleagues by email or invite link (both inviter and invitee need verified email addresses). Assign [roles](/features/team-collaboration/roles-permissions): **Owner**, **Admin**, **Member** — or define custom roles for finer control.
+Create a team in the console and invite colleagues by email or invite link (both inviter and invitee need verified email addresses). Choose a [primary group](/features/team-collaboration/roles-permissions) for each: **Admin** or **Member** — or create custom primary groups for finer control.
 </Step>
 
 <Step title="Structure workspaces around how you work">
@@ -27,7 +27,7 @@ In each project, upload the documents that matter: specs, contracts, research, m
 </Step>
 
 <Step title="Govern access with roles and resource scopes">
-Beyond the three base roles, MemoryLake supports **per-resource scopes**: grant a contractor access to workspace A's "Vendor audit" project and nothing else. The [Permission Reference](/features/team-collaboration/permission-reference) lists every fine-grained capability — from `project:doc_read` to `project:mem_conflict_resolve`.
+Beyond the three preset primary groups, MemoryLake supports **per-resource scopes**: grant a contractor access to workspace A's "Vendor audit" project and nothing else. The [Permission Reference](/features/team-collaboration/permission-reference) lists every fine-grained capability — from `project:doc_read` to `project:mem_conflict_resolve`.
 </Step>
 
 <Step title="Let organizational memory accumulate">
@@ -53,7 +53,7 @@ Allocate per-member quotas so costs stay predictable, and use the team statistic
 
 | Need | Mechanism |
 |---|---|
-| "Only leads can delete memories" | Role or custom role without `project:mem_delete` for others |
+| "Only leads can delete memories" | A primary group without `project:mem_delete` for others |
 | "Contractor sees one project only" | Per-resource scope on that project |
 | "Finance data stays in Finance" | Separate workspace; membership controls access |
 | "Track who spends what" | Per-member quotas + team usage statistics |

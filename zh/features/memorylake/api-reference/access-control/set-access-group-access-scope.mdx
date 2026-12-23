@@ -1,26 +1,38 @@
 ---
 title: "设置用户组访问范围"
-description: "按所列资源类型，替换用户组为其成员提供访问的实例"
+description: "按所列的每种资源类型，替换该组允许其成员访问的实例"
 ---
 
 ```
 PUT /openapi/memorylake/admin/v1/access-groups/{group_id}/access-scope
 ```
 
-按所列资源类型，替换用户组为其成员提供访问的实例。用户组只增加访问权限：`all` 模式会从用户组中移除该类型的实例，且不限制任何人。项目实例需要提供其 `workspace_id`。响应为[获取用户组访问范围](/zh/features/memorylake/api-reference/access-control/get-access-group-access-scope)返回的范围，因此还需要 `view` 权限。
+按所列的每种资源类型，替换该组允许其成员访问的实例。用户组只会增加访问：`mode` 为 all 时会从该组移除该类型的实例，不会限制任何人。项目实例需要带上 `workspace_id`。响应与[获取用户组访问范围](/zh/features/memorylake/api-reference/access-control/get-access-group-access-scope)返回的访问范围相同，因此还需要查看权限。
 
-响应携带 `ETag` 头（与对该资源执行 GET 时返回的值相同）。将其放入 `If-Match` 回传即可使写入成为条件写入：若资源在此期间已被修改，写入将以 412 被拒绝，且不做任何更改。该校验能缩小但无法完全消除并发覆盖的窗口——两个在同一时刻通过校验的写入方都可能写入成功。
+`scopes[].excluded`（可选）替换主体在该类型上自身的禁止访问：省略则保持不变，`[]` 表示清空。`reason` 可选。响应为写入后的访问范围，视图由查询参数 `view` 决定（默认 basic）。412 响应带有 `data.version`（当前指纹），已知时还带有 `data.changed_by` / `data.changed_at`。从资源一侧禁止该主体访问某个实例（[`createResourceAccessDenial`](/zh/features/memorylake/api-reference/access-control/manage-resource-access)）时，`ETag` 也会变化。
+
+响应带有 `ETag` 头（与对该资源 GET 返回的值相同）。在 `If-Match` 中发回即可进行条件写入：如果期间资源已被更改，写入会以 412 被拒绝，且不做任何改动。该检查会缩小但不能完全消除并发覆盖的窗口——两个写入方同时通过检查时，两次写入都可能生效。
+
+主组：主组的访问范围会限制其成员；所有者组不能被限制（409）。写入需要管理权限规则的权限。
 
 <Note>
-**所需权限：** `access_group:manage` 且 `access_group:view`
+**所需权限：** 取决于您发送的内容：
 
+- `group_id` 不是主组时：`access_group:manage` 且 `access_group:view`
+- `group_id` 为主组（`tenant_owner`、`tenant_admin`、`tenant_member` 或自定义主组）时：`policy:manage`
 - 如果改动会让某人获得管理员角色，或会缩小管理员能访问的范围，还需要由团队所有者或管理员操作。
 </Note>
 
 ### 路径参数
 
 <ParamField path="group_id" type="string" required>
-标识符
+标识。对主组而言，它就是成员、邀请和虚拟成员的 `role` 字段所取的值（`tenant_owner`、`tenant_admin`、`tenant_member` 或自定义键）
+</ParamField>
+
+### 查询参数
+
+<ParamField query="view" type="string" default="basic">
+`basic`（默认）：按类型给出的范围。`full`：控制台访问范围编辑器所展示的内容——每种类型能否编辑及不能编辑的原因，每个实例的名称、级别及其来源，该主体的禁止访问（`excluded`）及其挡掉的访问权限，`version` 与 `subject`。两种视图带同一个 `ETag`。
 </ParamField>
 
 ### 请求头
@@ -31,15 +43,18 @@ PUT /openapi/memorylake/admin/v1/access-groups/{group_id}/access-scope
 
 ### 请求体
 
-<ParamField body="reason" type="string" required>
-变更原因；记录在审计日志中
-</ParamField>
-
 <ParamField body="scopes" type="array" required>
-所列每种资源类型的实例列表替换为给定列表；`mode` 为 `all` 时移除该类型的实例（用户组从不限制任何人）。未列出的类型保留当前列表。
+所列每种资源类型的实例列表替换为给定列表；`mode` 为 `all` 时移除该类型的实例（用户组从不限制任何人）。未列出的类型保留当前列表。排除型用户组只接受 `excluded`，授予型用户组只接受 `instances`（409 `GROUP_DIRECTION_GRANT` / `GROUP_DIRECTION_EXCLUDE`）。
 <Expandable title="Access Scope Entry 对象">
   <ParamField body="scopes[].mode" type="string" required>`all` 表示所有实例；`instances` 表示仅列出的实例</ParamField>
   <ParamField body="scopes[].resource_type" type="string" required>资源类型，例如 `memorylake:project`</ParamField>
+  <ParamField body="scopes[].excluded" type="array">
+  可选。该主体在此类型上自己设置的禁止访问，替换当前的禁止访问：省略则保持不变，传 `[]` 则清空。被禁止的实例无论其他来源如何授予都无法访问；同一 ID 不能同时出现在 `instances` 和这里（409 `SCOPE_EXCLUSION_CONFLICTS_GRANT`），且不能禁止团队所有者（409 `EXCLUSION_NOT_ALLOWED_ON_OWNER`）。
+  <Expandable title="Access Scope Exclusion 对象">
+    <ParamField body="scopes[].excluded[].id" type="string" required>实例 ID</ParamField>
+    <ParamField body="scopes[].excluded[].workspace_id" type="string">项目实例的父工作空间（省略时自动补全）</ParamField>
+  </Expandable>
+  </ParamField>
   <ParamField body="scopes[].instances" type="array">
   `mode` 为 `instances` 时的实例列表，可以为空
   <Expandable title="Access Scope Instance 对象">
@@ -52,17 +67,26 @@ PUT /openapi/memorylake/admin/v1/access-groups/{group_id}/access-scope
 </Expandable>
 </ParamField>
 
+<ParamField body="reason" type="string">
+可选。变更原因；记录在审计日志中。省略或为空则不记录原因。
+</ParamField>
+
 <RequestExample>
 ```bash cURL
 curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups/7013fb5c15cfb29411f040967354b8a3/access-scope' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Content-Type: application/json' \
   -d '{
-    "reason": "example",
     "scopes": [
       {
         "mode": "all",
         "resource_type": "example",
+        "excluded": [
+          {
+            "id": "fdab96de27f364284dde2fc1cec38c69",
+            "workspace_id": "d15fddb90300ceb404a8376b1808f503"
+          }
+        ],
         "instances": [
           {
             "id": "185afe41ca6ac4566fdc7a9adeabf5a0",
@@ -72,7 +96,8 @@ curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
           }
         ]
       }
-    ]
+    ],
+    "reason": "example"
   }'
 ```
 </RequestExample>
@@ -83,7 +108,7 @@ curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
 <Expandable title="Access Group Access Scope 对象">
   <ResponseField name="group_id" type="string">用户组</ResponseField>
   <ResponseField name="scopes" type="array">
-  每个可设范围的资源类型一项；用户组只会增加访问权限
+  每种可设范围的资源类型一条。主组的范围会限制其成员；其他用户组只会增加访问
   <Expandable title="Access Scope Entry 对象">
     <ResponseField name="mode" type="string">`all` 表示所有实例；`instances` 表示仅列出的实例</ResponseField>
     <ResponseField name="resource_type" type="string">资源类型，例如 `memorylake:project`（参见 `GET /permission-catalog`）</ResponseField>
@@ -102,6 +127,7 @@ curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
     </ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="primary" type="boolean">主组为 true：其访问范围会限制成员能访问的内容（与成员自身的访问范围一样）。其他用户组的范围只会增加访问</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -131,7 +157,8 @@ curl -X PUT 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups
           }
         ]
       }
-    ]
+    ],
+    "primary": false
   }
 }
 ```

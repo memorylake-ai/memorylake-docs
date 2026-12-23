@@ -1,0 +1,88 @@
+---
+title: "列出资源的可选权限级别"
+description: "已弃用：`listResourceAccessGrants` 的每一行都带 `settable_levels` 与 `level_blocked`；`listResourceAccessGrantCandidates` 列出可被授予权限级别的对象"
+noindex: true
+---
+
+```
+GET /openapi/memorylake/admin/v1/access/resources/{type}/{id}/permission-levels/{subject_type}/{subject_id}/options
+```
+
+已弃用：[`listResourceAccessGrants`](/zh/features/memorylake/api-reference/access-control/manage-resource-access)的每一行都带 `settable_levels` 与 `level_blocked`；[`listResourceAccessGrantCandidates`](/zh/features/memorylake/api-reference/access-control/manage-resource-access)列出可被授予权限级别的对象。
+
+返回该成员在此实例上的当前权限级别、调用方可以为其设置的级别，以及当前级别无法降低时的原因。`{type}` 是资源类型的全名 `<product>:<type>`；可接受的类型为[获取权限目录](/zh/features/memorylake/api-reference/access-control/get-permission-catalog)中带 `access` 对象的类型。未注册、已停用、属于平台运营侧、没有访问描述，或属于本团队无法使用的应用的类型，返回 404，与不存在的端点相同。`access.served` 为 `false` 的类型目前返回 501 `NOT_IMPLEMENTED`。ID 形态与该类型不符（`access.id_shape`）时以 422 拒绝。调用方自己也必须能查看该实例（该类型的 `access.view_action`）。
+
+<Note>
+**所需权限：** ``（作用于 `id`）
+
+- 同时需要：``（作用于 `id`）
+</Note>
+
+### 路径参数
+
+<ParamField path="type" type="string" required>
+资源类型，权限服务中的全名 `<product>:<type>`（例如 `memorylake:project`）。可寻址的类型为权限目录中带 `access` 对象的类型。
+</ParamField>
+
+<ParamField path="id" type="string" required>
+实例 ID，与应用数据 API 返回的一致。对于 `access.id_shape` 为 `composite` 的类型，ID 为 `<parent_id>/<id>`；斜杠请写作 `%2F`。
+</ParamField>
+
+<ParamField path="subject_type" type="string" required>
+`members`（用户组不能持有权限级别）可选值：`members`、`access-groups`。
+</ParamField>
+
+<ParamField path="subject_id" type="string" required>
+成员的 `principal_id`
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access/resources/69fe54519fa3f0970282fb2b41b71a9e/9d971b8b5813eb1ecceec31354c101b4/permission-levels/members/89914667f74821b220f374d323f0f4b0/options' \
+  -H 'Authorization: Bearer sk_xxxxxx'
+```
+</RequestExample>
+
+### 响应
+
+<ResponseField name="data" type="object">
+<Expandable title="Permission Level Options 对象">
+  <ResponseField name="can_set_none" type="boolean">调用方能否移除该成员的权限级别（级别 `none`）</ResponseField>
+  <ResponseField name="settable_levels" type="array">调用方可为该成员设置的级别（不含当前级别）</ResponseField>
+  <ResponseField name="blocked_reason" type="string">当前级别无法降低或移除的原因：`outranked` 表示该成员的级别不低于调用方；`last_manager` 表示该成员是最后一个可管理该资源的人；`no_permission` 表示调用方无法共享该资源</ResponseField>
+  <ResponseField name="current_level" type="string">在此实例上为该成员设置的权限级别；未设置时省略。可选值：`read`、`write`、`manage`。</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "can_set_none": true,
+    "settable_levels": [
+      "example"
+    ],
+    "blocked_reason": "outranked",
+    "current_level": "read"
+  }
+}
+```
+</ResponseExample>
+
+### 错误
+
+出错时返回 `success: false`、`message` 和 `error_code`。全部错误码见[错误码](/zh/features/memorylake/api-reference/errors)。
+
+| 状态码 | 含义 |
+| --- | --- |
+| `400` | 参数或请求体无效 |
+| `401` | API Key 缺失、无效、已停用或已过期 |
+| `403` | 该 Key 无权执行此操作 |
+| `404` | 资源不存在 |
+| `422` | 请求体或参数未通过校验 |
+| `429` | 请求过多，请按 `Retry-After` 等待后重试 |
+| `500` | 服务端错误 |
+| `501` |  |
+| `503` | 暂时不可用，请稍后重试 |

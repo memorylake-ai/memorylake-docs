@@ -4,10 +4,12 @@ description: "Transfers ownership of this org team to another active human membe
 ---
 
 ```
-POST /openapi/memorylake/admin/v1/team/transfer-ownership
+POST /openapi/memorylake/admin/v1/team:transferOwnership
 ```
 
-Transfers ownership of this org team to another active human member (not an API key, not a virtual member). The caller becomes an admin and can no longer perform owner-only operations after the transfer, including this one. The new owner's own access scope settings are cleared: an owner reaches everything. A retry with the same Idempotency-Key replays the first result to the same caller only; anyone else is refused. Another transfer of the same team in progress answers 409; retry.
+Transfers ownership of this org team to another active human member (not an API key, not a virtual member). The caller becomes an admin and can no longer perform owner-only operations after the transfer, including this one. The new owner's own access scope settings are cleared: an owner reaches everything. A retry with the same Idempotency-Key replays the first result to the same caller only; anyone else is refused. Another transfer of the same team in progress answers 409; retry. An optional confirm_email must match the new owner's email (400 otherwise, nothing changes).
+
+**Deferred execution:** on deployments that defer irreversible operations, this request answers 202 Accepted instead of running: the operation is recorded as pending and takes effect at `effective_at` (24 hours later by default) unless someone allowed to perform it cancels it first (`POST /openapi/platform/v1/teams/{team}/deferred-operations/{deferred_operation_id}:cancel`). The team's owner and admins are notified. Resubmitting the same request while it is pending returns the pending one; a request with different parameters answers 409 until it is canceled. When it runs, the request is checked again — the requester must still be a member with this permission and the credential must still be valid — otherwise it is marked failed. The `Location` header and `data.links` point at the pending operation.
 
 <Warning>
 **High-risk operation.** It takes effect immediately. Read what it changes, above, before you call it.
@@ -29,14 +31,19 @@ Optional. Retrying with the same value replays the first result for the same cal
 principal_id of an active human member who will become the team owner
 </ParamField>
 
+<ParamField body="confirm_email" type="string">
+Optional: the new owner's email address, typed by a person to confirm. When sent it must match the new owner's email (surrounding spaces and case ignored), otherwise nothing changes and the answer is 400 with data.field = confirm_email.
+</ParamField>
+
 <RequestExample>
 ```bash cURL
-curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/team/transfer-ownership' \
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/team:transferOwnership' \
   -H 'Authorization: Bearer sk_xxxxxx' \
   -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0' \
   -H 'Content-Type: application/json' \
   -d '{
-    "new_owner_principal_id": "670048c3ad268485e39c944bbf532eb8"
+    "new_owner_principal_id": "670048c3ad268485e39c944bbf532eb8",
+    "confirm_email": "alice@example.com"
   }'
 ```
 </RequestExample>

@@ -9,6 +9,10 @@ PUT /openapi/memorylake/admin/v1/access/{resource_type}/{resource_id}/scope-gran
 
 把该资源加入某个成员或用户组的访问范围（对方在这类资源上的访问范围受限），让对方可以用已有的权限访问它。
 
+<Warning>
+已弃用。在公布停用日期之前该接口照常可用，响应会带 `Deprecation` 头。请改用[按资源管理访问权限](/zh/features/memorylake/api-reference/access-control/manage-resource-access)中的接口，参见[从早先的资源访问接口迁移](/zh/features/memorylake/api-reference/access-control/migrate-resource-access)。
+</Warning>
+
 | `resource_type` | `resource_id` 取值 | 所需权限 |
 |---|---|---|
 | `workspaces` | `workspace_id` | `workspace:assign`（作用于 `workspace_id`）或 `member:set_scope`（`subject_type` 为 `members` 时）或 `access_group:manage`（`subject_type` 为 `access-groups` 时）<br />同时需要：`workspace:assign`（作用于 `workspace_id`）或 `access_group:view`<br />同时需要：`workspace:read`（作用于 `workspace_id`） |

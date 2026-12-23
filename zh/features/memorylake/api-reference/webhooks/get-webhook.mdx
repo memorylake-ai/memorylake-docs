@@ -34,14 +34,27 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/1652
   <ResponseField name="created_at" type="integer">添加该 Webhook 的时间，Unix 秒级时间戳</ResponseField>
   <ResponseField name="description" type="string">说明；未填写时为空</ResponseField>
   <ResponseField name="events" type="array">所选的事件类型（见[列出事件类型](/zh/features/memorylake/api-reference/webhooks/list-webhook-event-types)）</ResponseField>
+  <ResponseField name="host" type="string">`url` 的主机名，用于列表与确认信息中显示</ResponseField>
+  <ResponseField name="resource" type="string">该对象在权限服务中的完整标识 `<product>:<type>:<team>:<id>`。检查权限时原样作为 `resource` 传入，不要自己拼</ResponseField>
   <ResponseField name="secret_last4" type="string">当前签名密钥的末四位。完整密钥只在[添加 Webhook](/zh/features/memorylake/api-reference/webhooks/create-webhook)与[更换签名密钥](/zh/features/memorylake/api-reference/webhooks/rotate-webhook-secret)的响应中返回。</ResponseField>
-  <ResponseField name="status" type="string">`auto_disabled` = 连续 3 天投递全部失败后被自动停用；修好接收端后请重新启用。可选值：`enabled`、`disabled`、`auto_disabled`。</ResponseField>
+  <ResponseField name="status" type="string">active 表示会发送事件；disabled 表示已停用（见 `disabled_reason`）</ResponseField>
   <ResponseField name="url" type="string">事件发往的接收地址</ResponseField>
   <ResponseField name="webhook_id" type="string">Webhook 的标识</ResponseField>
+  <ResponseField name="created_by" type="object">
+  添加该 Webhook 的人，用于显示。通过 API Key 添加的 Webhook 为该 Key 的创建人。
+  <Expandable title="Webhook Creator 对象">
+    <ResponseField name="departed" type="boolean">`true` = 该人员已离开团队或已被删除；此时不显示其名称</ResponseField>
+    <ResponseField name="display_name" type="string">显示名称；`departed` 为 `true` 时不返回</ResponseField>
+    <ResponseField name="principal_id" type="string">该人员的 `principal_id`；未知时不返回</ResponseField>
+  </Expandable>
+  </ResponseField>
   <ResponseField name="created_by_member_id" type="string">添加该 Webhook 的成员</ResponseField>
+  <ResponseField name="disabled_reason" type="string">停用原因；处于 active 时不返回。manual 表示有人手动停用；consecutive_failures 表示连续 3 天投递全部失败后自动停用，修复接收端后请重新启用</ResponseField>
   <ResponseField name="last_delivery_at" type="integer">最近一次尝试的时间，Unix 秒级时间戳；尚未发送过时不返回</ResponseField>
   <ResponseField name="last_delivery_succeeded" type="boolean">最近一次投递是否成功</ResponseField>
   <ResponseField name="previous_secret_expires_at" type="integer">更换后旧密钥继续参与签名的截止时间，Unix 秒级时间戳；不在该期间时不返回</ResponseField>
+  <ResponseField name="previous_secret_last4" type="string">上一个签名密钥的后四位；仅在它仍用于签名请求期间返回（见 `previous_secret_expires_at`）</ResponseField>
+  <ResponseField name="secret_created_at" type="integer">当前签名密钥的签发时间，Unix 秒级时间戳</ResponseField>
   <ResponseField name="secret_rotated_at" type="integer">签名密钥最近一次更换的时间，Unix 秒级时间戳；从未更换时不返回</ResponseField>
 </Expandable>
 </ResponseField>
@@ -58,14 +71,24 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/webhooks/1652
     "events": [
       "example"
     ],
+    "host": "example",
+    "resource": "example",
     "secret_last4": "example",
-    "status": "enabled",
+    "status": "active",
     "url": "https://example.com/url",
     "webhook_id": "b5f1a133e89a12f450352f1f50843c42",
+    "created_by": {
+      "departed": false,
+      "display_name": "Alice",
+      "principal_id": "7339dacded06fb4b83b7af9b714893be"
+    },
     "created_by_member_id": "cb17cae3f79d7fd264472475d7d5d2fe",
+    "disabled_reason": "manual",
     "last_delivery_at": 1760000000,
     "last_delivery_succeeded": false,
     "previous_secret_expires_at": 1760000000,
+    "previous_secret_last4": "example",
+    "secret_created_at": 1760000000,
     "secret_rotated_at": 1760000000
   }
 }

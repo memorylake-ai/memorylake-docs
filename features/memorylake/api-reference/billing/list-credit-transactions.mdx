@@ -41,15 +41,15 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/credi
 ### Response
 
 <ResponseField name="data" type="object">
-<Expandable title="Load More Response Credit Transaction object">
+<Expandable title="Credit Transaction List object">
   <ResponseField name="items" type="array">
   List of items in the current page
   <Expandable title="Credit Transaction object">
     <ResponseField name="created_at" type="integer">Unix seconds</ResponseField>
     <ResponseField name="id" type="integer">Transaction id</ResponseField>
     <ResponseField name="order_id" type="string">The order behind it (GET /billing/orders/\{order_id\}); null when there is none</ResponseField>
-    <ResponseField name="source" type="string">Where the credit came from: order (a purchase), auto_topup, redemption (a redemption code), invite_code, subscription_grant (a subscription cycle's tokens); other = an older entry recorded without a source</ResponseField>
-    <ResponseField name="tokens" type="integer">Tokens added</ResponseField>
+    <ResponseField name="source" type="string">Where the credit came from: order (a purchase), auto_topup, redemption (a redemption code), invite_code, subscription_grant (a subscription cycle's tokens), platform_adjust (the platform changed the balance; tokens may be negative — listed to team-wide readers only); other = an older entry recorded without a source. More values may be added</ResponseField>
+    <ResponseField name="tokens" type="integer">Tokens added (negative for a platform_adjust that took tokens away)</ResponseField>
   </Expandable>
   </ResponseField>
   <ResponseField name="continuation_token" type="string">Token to fetch the next page; absent on the last page</ResponseField>

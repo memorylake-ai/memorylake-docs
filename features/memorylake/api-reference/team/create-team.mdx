@@ -1,13 +1,13 @@
 ---
 title: "Create Team"
-description: "Creates a new org team owned by the API key's owner (not by this key's team)"
+description: "Creates a new team owned by the API key's owner (not by this key's team)"
 ---
 
 ```
 POST /openapi/memorylake/admin/v1/teams
 ```
 
-Creates a new org team owned by the API key's owner (not by this key's team). The owner must be a person who can sign in: keys of virtual members are refused (403). If issue_api_key is true, the response includes a new owner API key for that team; its secret is returned only on the first response — a retry with the same Idempotency-Key replays the team and the key's metadata without the secret. Without an Idempotency-Key, a retry creates a second team. Creating a team counts toward the owner's team limit (409 RESOURCE_LIMIT_EXCEEDED when reached) and grants the free plan when available. 403 also when team creation is disabled on this deployment.
+Creates a new team owned by the API key's owner (not by this key's team). The owner must be a person who can sign in: keys of virtual members are refused (403). No API key is issued for the new team: name the apps to install in `install_app_ids`, and create the new team's keys in the console. Without an `Idempotency-Key`, a retry creates a second team. Creating a team counts toward the owner's team limit (409 `RESOURCE_LIMIT_EXCEEDED` when reached) and puts the team on the free plan when available; if the owner already started as many free-plan teams in the last 30 days as their team limit, the new team's free tokens start with its next monthly cycle. 409 `STATE_NOT_READY` (retryable; not replayed for the same `Idempotency-Key`) while another team creation for the same owner is in progress. 403 also when team creation is disabled on this deployment.
 
 <Warning>
 **High-risk operation.** It takes effect immediately. Read what it changes, above, before you call it.
@@ -20,7 +20,7 @@ Creates a new org team owned by the API key's owner (not by this key's team). Th
 ### Headers
 
 <ParamField header="Idempotency-Key" type="string">
-Optional. Retrying with the same value replays the first result. If an API key was issued, its secret is returned only on the first response.
+Optional. Retrying with the same value replays the first result.
 </ParamField>
 
 ### Request Body
@@ -29,12 +29,8 @@ Optional. Retrying with the same value replays the first result. If an API key w
 Display name for the new org team
 </ParamField>
 
-<ParamField body="api_key_name" type="string">
-Display name for the optional owner API key. Defaults to the team name plus ' API key'.
-</ParamField>
-
-<ParamField body="issue_api_key" type="boolean">
-If true, also create an owner API key in the new team and return its secret once.
+<ParamField body="install_app_ids" type="array">
+Optional. Apps to install into the new team, see [List Default Apps](/features/memorylake/api-reference/apps/list-default-apps). They are installed before the team becomes available; an app teams cannot install is refused with 422 (`data.reason` `install_app_not_installable`) and nothing is created.
 </ParamField>
 
 <RequestExample>
@@ -45,8 +41,9 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/teams' \
   -H 'Content-Type: application/json' \
   -d '{
     "name": "Example name",
-    "api_key_name": "Example api key",
-    "issue_api_key": true
+    "install_app_ids": [
+      "memorylake"
+    ]
   }'
 ```
 </RequestExample>
@@ -62,18 +59,9 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/teams' \
     <ResponseField name="id" type="string">Stable identifier of this team</ResponseField>
     <ResponseField name="name" type="string">Display name</ResponseField>
     <ResponseField name="owner_principal_id" type="string">principal_id of the team owner (see the members list)</ResponseField>
-    <ResponseField name="type" type="string">personal = single-user space, org = team with members</ResponseField>
-    <ResponseField name="caller_role" type="string">The calling key's role in this team: tenant_owner | tenant_admin | tenant_member | &lt;custom role&gt;</ResponseField>
-  </Expandable>
-  </ResponseField>
-  <ResponseField name="api_key" type="object">
-  One-time API key for the new team, present only when issue_api_key is true. The key secret is not returned on idempotent replay.
-  <Expandable title="API Key Created object">
-    <ResponseField name="id" type="string">Stable identifier of this API key</ResponseField>
-    <ResponseField name="key" type="string">The full API key, including the sk- prefix. Save it now — read endpoints never return it.</ResponseField>
-    <ResponseField name="key_prefix" type="string">First 8 characters of the key body</ResponseField>
-    <ResponseField name="name" type="string">Display name</ResponseField>
-    <ResponseField name="key_suffix" type="string">Last 4 characters of the key</ResponseField>
+    <ResponseField name="resource" type="string">Full identifier of this object in the permission service, &lt;product&gt;:&lt;type&gt;:&lt;team&gt;:&lt;id&gt;. Pass it unchanged as resource to the access check; do not build it yourself</ResponseField>
+    <ResponseField name="type" type="string">personal = single-user space, team = team with members</ResponseField>
+    <ResponseField name="caller_role" type="string">The calling key's role in this team: tenant_owner | tenant_admin | tenant_member | &lt;custom primary group&gt;</ResponseField>
   </Expandable>
   </ResponseField>
 </Expandable>
@@ -90,15 +78,9 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/teams' \
       "id": "7d9e7032509bd2d43c2eeec93bae86a2",
       "name": "Example name",
       "owner_principal_id": "284c4662589661476271ee7c94015dec",
-      "type": "personal",
+      "resource": "example",
+      "type": "team",
       "caller_role": "tenant_member"
-    },
-    "api_key": {
-      "id": "b62967384a5222f7709e7ee5220e565f",
-      "key": "sk-f6e5d4c3...redacted...b2a1",
-      "key_prefix": "f6e5d4c3",
-      "name": "Example name",
-      "key_suffix": "b2a1"
     }
   }
 }

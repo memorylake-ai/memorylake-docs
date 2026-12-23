@@ -1,13 +1,13 @@
 ---
 title: "Create Permission Rules"
-description: "Allows one or more actions on a resource for a custom role or a single member — one rule per action"
+description: "Allows one or more actions on a resource for a custom primary group (subject_type group) or a single member — one rule per action"
 ---
 
 ```
 POST /openapi/memorylake/admin/v1/permission-rules
 ```
 
-Allows one or more actions on a resource for a custom role or a single member — one rule per action. Only allow rules can be created; a deny (which would win over allows from any source except the owner) is not available — to take a permission away, delete the rule that grants it. The built-in roles cannot be changed, and actions that belong to the team owner cannot be granted. When an action depends on others the subject lacks, the request is refused with 409 unless auto_grant_prerequisites is set.
+Allows one or more actions on a resource for a custom primary group (subject_type group) or a single member — one rule per action. Only allow rules can be created; a deny (which would win over allows from any source except the owner) is not available — to take a permission away, delete the rule that grants it. The preset groups cannot be changed, and actions that belong to the team owner cannot be granted. When an action depends on others the subject lacks, the request is refused with 409 unless auto_grant_prerequisites is set.
 
 <Note>
 **Permission required:** `policy:manage`
@@ -34,11 +34,11 @@ Resource type, e.g. memorylake:project (see GET /permission-catalog), or one ins
 </ParamField>
 
 <ParamField body="subject_id" type="string" required>
-A custom role key of this team, or a member's principal_id. The built-in roles cannot be changed.
+The group_id of a custom primary group of this team, or a member's principal_id. The preset groups cannot be changed; other groups take permissions through [Set Access Group Permissions](/features/memorylake/api-reference/access-control/set-access-group-permissions), not rules (400).
 </ParamField>
 
 <ParamField body="subject_type" type="string" required>
-role or member
+group (a primary group) or member
 </ParamField>
 
 <ParamField body="auto_grant_prerequisites" type="boolean">
@@ -62,7 +62,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/permission-r
     "reason": "example",
     "resource": "example",
     "subject_id": "8488f48135da0a123c4c74cad0b8fbbc",
-    "subject_type": "role",
+    "subject_type": "group",
     "auto_grant_prerequisites": false,
     "effect": "allow"
   }'
@@ -78,12 +78,12 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/permission-r
   The rules created, one per distinct action
   <Expandable title="Permission Rule object">
     <ResponseField name="action" type="string">Action</ResponseField>
-    <ResponseField name="editable" type="boolean">false for the rules of the built-in roles (owner, admin, member), which cannot be changed</ResponseField>
+    <ResponseField name="editable" type="boolean">false for the rules of the preset groups (owner, admin, member), which cannot be changed</ResponseField>
     <ResponseField name="effect" type="string">allow grants the action; deny takes it away and wins over an allow from any non-owner source. Only allow rules can be created; deny rules may still appear on older data.</ResponseField>
     <ResponseField name="resource" type="string">Resource type (see GET /permission-catalog), or one instance of it as &lt;resource_type&gt;:&lt;instance_id&gt;</ResponseField>
     <ResponseField name="rule_id" type="string">Opaque identifier; pass it to [Delete Permission Rule](/features/memorylake/api-reference/access-control/delete-permission-rule). Do not parse it.</ResponseField>
-    <ResponseField name="subject_id" type="string">Role key, or the member's principal_id</ResponseField>
-    <ResponseField name="subject_type" type="string">What the rule applies to. One of: `role`, `member`.</ResponseField>
+    <ResponseField name="subject_id" type="string">The primary group's group_id, or the member's principal_id</ResponseField>
+    <ResponseField name="subject_type" type="string">What the rule applies to: a primary group, or a single member</ResponseField>
   </Expandable>
   </ResponseField>
 </Expandable>
@@ -104,7 +104,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/permission-r
         "resource": "example",
         "rule_id": "e15be74d9ecc690478b6de3c80b98886",
         "subject_id": "e44cc30b3cc8c0e0c437912296ab9d73",
-        "subject_type": "role"
+        "subject_type": "group"
       }
     ]
   }

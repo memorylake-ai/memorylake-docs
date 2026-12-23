@@ -9,16 +9,21 @@ DELETE /openapi/memorylake/admin/v1/access-groups/{group_id}
 
 Deletes an access group; its members lose what it gave them. Refused with 409 while other access groups are based on it.
 
-<Note>
-**Permission required:** `access_group:manage`
+Primary groups: only the team owner may delete a custom primary group; the preset ones cannot be deleted (409). While members are in it, send reassign_to (and per-member reassign) to move them to other primary groups in the same step — all or nothing; without it the answer is 409. [Preview Deleting a Primary Group](/features/memorylake/api-reference/access-control/preview-delete-access-group) lists them and the groups they can be moved to.
 
+<Note>
+**Permission required:** depends on what you send:
+
+- When `group_id` is not a primary group: `access_group:manage`
+- When `group_id` is a primary group (`tenant_owner`, `tenant_admin`, `tenant_member` or a custom primary group): `policy:custom_role_manage`
+- When you delete a primary group with `reassign_to` / `reassign`: `policy:custom_role_manage`
 - Changes that give someone an admin role, or that reduce what an admin can reach, also require the team owner or an admin.
 </Note>
 
 ### Path Parameters
 
 <ParamField path="group_id" type="string" required>
-Identifier
+Identifier. For a primary group it is the value the role field of members, invitations and virtual members takes (tenant_owner, tenant_admin, tenant_member or a custom key)
 </ParamField>
 
 ### Headers
@@ -27,11 +32,45 @@ Identifier
 Optional. Retrying with the same value replays the first result.
 </ParamField>
 
+### Request Body
+
+<ParamField body="expected_member_count" type="integer">
+Optional: how many members you confirmed moving ([Preview Deleting a Primary Group](/features/memorylake/api-reference/access-control/preview-delete-access-group) member_count). When the group has a different number now — someone was moved in or out meanwhile — nothing is changed and the answer is 409 ROLE_IN_USE with data.member_count (0–1000000)
+</ParamField>
+
+<ParamField body="reason" type="string">
+Why the group is deleted; recorded in the audit log
+</ParamField>
+
+<ParamField body="reassign" type="array">
+Per-member exceptions to reassign_to
+<Expandable title="Access Group Reassignee object">
+  <ParamField body="reassign[].group_id" type="string" required>The primary group to move them to</ParamField>
+  <ParamField body="reassign[].principal_id" type="string" required>A member of the group being deleted</ParamField>
+</Expandable>
+</ParamField>
+
+<ParamField body="reassign_to" type="string">
+Primary groups that still have members: the primary group to move them all to (group_id of tenant_member, tenant_admin or a custom primary group of this team). Moving them and deleting the group happen together: when any member cannot be moved, nothing changes
+</ParamField>
+
 <RequestExample>
 ```bash cURL
 curl -X DELETE 'https://app.memorylake.ai/openapi/memorylake/admin/v1/access-groups/7013fb5c15cfb29411f040967354b8a3' \
   -H 'Authorization: Bearer sk_xxxxxx' \
-  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
+  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "expected_member_count": 1,
+    "reason": "example",
+    "reassign": [
+      {
+        "group_id": "c58665c44d8a43773c1b3021cd21e28f",
+        "principal_id": "f96bf80563461b54c31ef49a21caaea7"
+      }
+    ],
+    "reassign_to": "example"
+  }'
 ```
 </RequestExample>
 
@@ -53,6 +92,7 @@ Errors answer with `success: false`, a `message` and an `error_code`. See [Error
 
 | Status | Meaning |
 | --- | --- |
+| `400` | A parameter or the body is invalid |
 | `401` | The API key is missing, invalid, disabled or expired |
 | `403` | The key is not allowed to do this |
 | `404` | The resource does not exist |

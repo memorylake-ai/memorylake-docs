@@ -1,0 +1,76 @@
+---
+title: "Restore Member"
+description: "Gives a suspended member their access back, as it was when they were suspended (a role or group deleted in the meantime is not restored), and resumes the API keys the suspension paused"
+---
+
+```
+POST /openapi/memorylake/admin/v1/members/{principal_id}:restore
+```
+
+Gives a suspended member their access back, as it was when they were suspended (a role or group deleted in the meantime is not restored), and resumes the API keys the suspension paused. Giving that access back counts as granting it: unless you are the owner, you must hold everything the member's role and access groups grant (403 GRANT_EXCEEDS_CALLER otherwise; 403 ROLE_REQUIRES_OWNER for an access group based on the admin role). 409 STATE_NOT_READY with data.reason not_suspended when the member is not suspended.
+
+<Note>
+**Permission required:** `member:remove` or `member:manage_virtual`
+
+- When the member is not a virtual member of this team: `member:remove`
+- When the member is not ranked below you (403 MEMBER_NOT_BELOW_CALLER): team owner only
+</Note>
+
+### Path Parameters
+
+<ParamField path="principal_id" type="string" required>
+The member's principal_id
+</ParamField>
+
+### Headers
+
+<ParamField header="Idempotency-Key" type="string">
+Optional. Retrying with the same value replays the first result
+</ParamField>
+
+<RequestExample>
+```bash cURL
+curl -X POST 'https://app.memorylake.ai/openapi/memorylake/admin/v1/members/dbcf9a3aabee5042775269c9d137a2f8:restore' \
+  -H 'Authorization: Bearer sk_xxxxxx' \
+  -H 'Idempotency-Key: 7c1d2e3f-0a9b-4c8d-b7e6-f5a4d3c2b1a0'
+```
+</RequestExample>
+
+### Response
+
+<ResponseField name="data" type="object">
+<Expandable title="Member Lifecycle object">
+  <ResponseField name="api_key_count" type="integer">API keys paused ([Suspend Member](/features/memorylake/api-reference/members/suspend-member)) or resumed ([Restore Member](/features/memorylake/api-reference/members/restore-member)) by this call</ResponseField>
+  <ResponseField name="principal_id" type="string"></ResponseField>
+  <ResponseField name="status" type="string">The member's state after the call. One of: `active`, `suspended`.</ResponseField>
+</Expandable>
+</ResponseField>
+
+<ResponseExample>
+```json Success (200)
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {
+    "api_key_count": 1,
+    "principal_id": "3a5300562084ac34db4c3469076f4b11",
+    "status": "active"
+  }
+}
+```
+</ResponseExample>
+
+### Errors
+
+Errors answer with `success: false`, a `message` and an `error_code`. See [Error Codes](/features/memorylake/api-reference/errors) for every code.
+
+| Status | Meaning |
+| --- | --- |
+| `401` | The API key is missing, invalid, disabled or expired |
+| `403` | The key is not allowed to do this |
+| `404` | The resource does not exist |
+| `409` | The request conflicts with the current state, e.g. a duplicate or a limit reached |
+| `422` | The body or a parameter failed validation |
+| `429` | Too many requests. Wait for the time in `Retry-After` |
+| `500` | Server-side error |
+| `503` | Temporarily unavailable. Retry later |

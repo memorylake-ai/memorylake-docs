@@ -25,6 +25,18 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/subsc
 <ResponseField name="data" type="object">
 <Expandable title="Subscription object">
   <ResponseField name="cancel_at_period_end" type="boolean">true = the subscription ends at current_period_end instead of renewing</ResponseField>
+  <ResponseField name="effective_plan_tier" type="string">Tier of the plan in effect: the higher of the subscription and the grant (free when neither). One of: `free`, `pro`, `premium`.</ResponseField>
+  <ResponseField name="grant" type="object">
+  A plan the platform granted the team for a limited time; null when none. Present also when status is none. The team uses the higher of this plan and its subscription; the grant cannot be changed by the team.
+  <Expandable title="Subscription Grant object">
+    <ResponseField name="expires_at" type="integer">When the grant ends, Unix seconds</ResponseField>
+    <ResponseField name="plan_id" type="integer">The granted plan</ResponseField>
+    <ResponseField name="plan_name" type="string">Name of the granted plan</ResponseField>
+    <ResponseField name="plan_tier" type="string">Tier of the granted plan. One of: `free`, `pro`, `premium`.</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="has_billing_portal" type="boolean">true = the subscription has a payment-provider customer, so the provider's billing portal can be opened for it; false when status is none</ResponseField>
+  <ResponseField name="has_paid_subscription" type="boolean">true = the subscription is billed through the payment provider (plan changes are then priced by [Preview Plan Change](/features/memorylake/api-reference/billing/preview-plan-change) rather than started through checkout); false when status is none</ResponseField>
   <ResponseField name="status" type="string">none = the team has no active subscription; the other fields are then omitted. One of: `active`, `past_due`, `none`.</ResponseField>
   <ResponseField name="current_period_end" type="integer">Current cycle end, Unix seconds</ResponseField>
   <ResponseField name="current_period_start" type="integer">Current cycle start, Unix seconds</ResponseField>
@@ -45,6 +57,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/subsc
     <ResponseField name="tokens_per_cycle" type="integer">Tokens granted at the start of each cycle</ResponseField>
   </Expandable>
   </ResponseField>
+  <ResponseField name="remaining_tokens" type="integer">Tokens left from this cycle's subscription grant (rounded down). Unlike GET /billing/credit-balance it is reported even after the grant has expired. Omitted when status is none.</ResponseField>
 </Expandable>
 </ResponseField>
 
@@ -55,6 +68,15 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/subsc
   "message": "Operation completed successfully",
   "data": {
     "cancel_at_period_end": false,
+    "effective_plan_tier": "free",
+    "grant": {
+      "expires_at": 1760000000,
+      "plan_id": 1,
+      "plan_name": "Example plan",
+      "plan_tier": "free"
+    },
+    "has_billing_portal": true,
+    "has_paid_subscription": true,
     "status": "active",
     "current_period_end": 1760000000,
     "current_period_start": 1760000000,
@@ -68,7 +90,8 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/admin/v1/billing/subsc
       },
       "tier": "free",
       "tokens_per_cycle": 1200000
-    }
+    },
+    "remaining_tokens": 1200000
   }
 }
 ```
