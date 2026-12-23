@@ -109,5 +109,5 @@ When the member already has a level, `PATCH …/grants/person/<principal_id>` wi
 - [ ] Every call to an earlier operation is replaced; your logs show no responses with a `Deprecation` header.
 - [ ] Calls use `/openapi/platform/v1/teams/{team}` and full type names, with `%2F` in the ids of actors and agents bound to a workspace.
 - [ ] Code that added or removed scope entries now edits the member's or access group's access scope, and code that set levels uses the grant operations.
-- [ ] Grants send an `Idempotency-Key`; `409`, `412` and `404` answers are handled as described in [Manage Access to a Resource](/features/memorylake/api-reference/access-control/manage-resource-access#concurrency-retries-and-idempotency).
+- [ ] Grants send an `Idempotency-Key`; `409`, `412` and `404` answers are handled as described in [Manage Access to a Resource](/features/memorylake/api-reference/access-control/manage-resource-access#retries-and-idempotency).
 - [ ] Your API key meets the requirements for sensitive changes, if your deployment sets them.

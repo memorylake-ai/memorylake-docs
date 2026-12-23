@@ -174,7 +174,7 @@ This is the one write here that takes `If-Match` (see below).
 
 Lists take `page_size` (default 20, at most 100) and `continuation_token`. Pass the `continuation_token` of one page to get the next; the last page has none. `listResourceAccessGrants`, `listResourceAccessMembers`, `listResourceAccessDenials` and `previewResourceGeneralAccess` also accept `page` (1-based) instead of a token, and return `total`.
 
-## Concurrency, retries and idempotency
+## Retries and idempotency
 
 | Case | What to do |
 |---|---|
