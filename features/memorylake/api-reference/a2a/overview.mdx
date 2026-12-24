@@ -172,7 +172,7 @@ Run options for this message.
 Keep in mind:
 
 - **It applies to this message only.** The next message in the same conversation doesn't get the capability unless it carries the override too.
-- **Agents don't have these capabilities by default.** Without the override, an agent searches the web or reads pages only if its own configuration turns that on (see `capabilities` in [Create Agent](/features/memorylake/api-reference/agents/create-agent)). `pii`, `vega` and `citations` can only be turned on here.
+- **Agents don't have these capabilities by default.** Without the override, an agent searches the web or reads pages only if its own configuration turns that on (see `capabilities` in [Create Agent](/features/memorylake/api-reference/agents/create-agent)). `pii`, `vega` and `citations` can only be turned on here. Turn on `vega` together with `citations`: charts are [returned as citations](#charts), so with `vega` alone you don't receive them.
 - **What you pass replaces the agent's own configuration.** Send the complete configuration you want for a capability, and don't count on fields carrying over from the agent. For example, if the agent's `web_search` sets `open_datasets` and you pass `"web_search": {}`, this message searches no Open Data collections.
 - **You can turn capabilities on, not off.** Leaving a capability out keeps the agent's own setting, and `null` doesn't turn off a capability the agent has. `{"enabled": false}` is worse: there is no `enabled` field, so it reads as `{}` and turns the capability **on** with default settings, even for an agent that didn't have it. To run without a capability, use an agent that doesn't have it.
 
@@ -741,7 +741,7 @@ Each item in `annotations` links one phrase of the answer to one source:
 | Field | Description |
 |---|---|
 | `annotation_id` | The citation number, as a string. Numbers start at 1, in the order the answer first uses them. A source cited for several phrases comes back once per phrase with the same number. |
-| `matcher.sentence` | The phrase in the answer that the source supports. Find it in the answer text to place your marker. It's empty for an image, which has no phrase to attach to. |
+| `matcher.sentence` | The phrase in the answer that the source supports. Find it in the answer text to place your marker. It's empty for an image or a chart, which has no phrase to attach to. |
 | `data` | The source. Its fields depend on `data.type`. |
 
 | `data.type` | Source | Main fields |
@@ -750,6 +750,7 @@ Each item in `annotations` links one phrase of the answer to one source:
 | `file_citation` | A data table, or a result computed from one | `name` |
 | `url_citation` | A web page | `url`, `title` |
 | `quote` | A memory | `content` |
+| `chart_citation` | A chart the agent drew | See [Charts](#charts) |
 
 Skip types you don't recognize, and ignore fields that aren't described here.
 
@@ -774,6 +775,29 @@ Keep in mind:
 - **Word and PowerPoint files have pages too.** Their pages and positions refer to the file as MemoryLake rendered it, which can differ from what you see in Word or PowerPoint.
 - **One document can have several numbers.** Passages at different places in a document are separate citations, each with its own position.
 - **Page numbers arrive as floating point**, like every number in a `data` part: `4.0`, not `4`. Convert them before you use them as integers.
+
+#### Charts
+
+When a message turns on both `vega` and `citations`, each chart the agent draws comes back as a `chart_citation`. You receive the chart's specification and draw it yourself:
+
+```json
+{
+  "annotation_id": "2",
+  "matcher": { "type": "sentence", "sentence": "" },
+  "data": {
+    "type": "chart_citation",
+    "name": "Revenue by region",
+    "chart_spec_type": "vega",
+    "chart_spec": "{\"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\", \"mark\": \"bar\", ...}"
+  }
+}
+```
+
+| Field | Description |
+|---|---|
+| `name` | Title of the chart. It can be empty. |
+| `chart_spec_type` | The chart library the specification is for: `vega`, which covers Vega-Lite. |
+| `chart_spec` | The specification, as a JSON string. Parse it and pass it to a Vega renderer such as [vega-embed](https://github.com/vega/vega-embed). |
 
 ### Follow a task
 

@@ -172,7 +172,7 @@ Agent 可以检索（文档和记忆）但不会写入的其他项目。用于�
 使用时请注意：
 
 - **只对这一条消息生效。** 同一会话的下一条消息不带这个覆盖，就不会开启。
-- **Agent 默认没有这些能力。** 不传覆盖时，只有 Agent 自身配置了联网搜索或读取网页，它才会使用（见[创建 Agent](/zh/features/memorylake/api-reference/agents/create-agent) 的 `capabilities`）。`pii`、`vega` 和 `citations` 只能在这里开启。
+- **Agent 默认没有这些能力。** 不传覆盖时，只有 Agent 自身配置了联网搜索或读取网页，它才会使用（见[创建 Agent](/zh/features/memorylake/api-reference/agents/create-agent) 的 `capabilities`）。`pii`、`vega` 和 `citations` 只能在这里开启。`vega` 要和 `citations` 一起开启：图表[以引用的形式返回](#图表)，只开 `vega` 收不到图表。
 - **传入的配置会替换 Agent 自身的配置。** 请给出该能力完整的配置，不要指望从 Agent 那里继承字段。例如 Agent 的 `web_search` 配置了 `open_datasets`，而这次只传 `"web_search": {}`，这条消息就不会检索任何 Open Data 数据集。
 - **只能开启，不能关闭。** 不传某个能力，即沿用 Agent 自身的配置；传 `null` 也关不掉 Agent 已有的能力。`{"enabled": false}` 更要避免：并没有 `enabled` 这个字段，它会被当成 `{}`，反而以默认配置**开启**该能力，即使 Agent 原本没有。需要不带某个能力运行时，请使用没有配置该能力的 Agent。
 
@@ -741,7 +741,7 @@ Agent 的工具调用以 `data` part 的形式出现，用 `metadata.adk_type` �
 | 字段 | 说明 |
 |---|---|
 | `annotation_id` | 引用编号，字符串。从 1 开始，按在回答里首次出现的顺序编号。同一个来源支撑多句话时，每句话各返回一项，编号相同。 |
-| `matcher.sentence` | 该来源支撑的那句话。在回答文字里找到它，就能确定标记的位置。来源是图片时为空，因为没有对应的文字。 |
+| `matcher.sentence` | 该来源支撑的那句话。在回答文字里找到它，就能确定标记的位置。来源是图片或图表时为空，因为没有对应的文字。 |
 | `data` | 来源，字段取决于 `data.type`。 |
 
 | `data.type` | 来源 | 主要字段 |
@@ -750,6 +750,7 @@ Agent 的工具调用以 `data` part 的形式出现，用 `metadata.adk_type` �
 | `file_citation` | 数据表，或由数据表计算出的结果 | `name` |
 | `url_citation` | 网页 | `url`、`title` |
 | `quote` | 记忆 | `content` |
+| `chart_citation` | Agent 绘制的图表 | 见[图表](#图表) |
 
 遇到不认识的类型请跳过，这里没有说明的字段请忽略。
 
@@ -774,6 +775,29 @@ Agent 的工具调用以 `data` part 的形式出现，用 `metadata.adk_type` �
 - **Word 和 PowerPoint 文件也有页码。** 页码和位置以 MemoryLake 渲染出的页面为准，可能与你在 Word 或 PowerPoint 里看到的不同。
 - **同一份文档可能有多个编号。** 文档里不同位置的段落是不同的引用，各有自己的位置。
 - **页码以浮点数返回**，与 `data` part 里的其他数字一样：是 `4.0` 而不是 `4`。当作整数使用前请先转换。
+
+#### 图表
+
+消息同时开启 `vega` 和 `citations` 时，Agent 绘制的每张图表都以一条 `chart_citation` 返回。你收到的是图表的规格，需要自行渲染：
+
+```json
+{
+  "annotation_id": "2",
+  "matcher": { "type": "sentence", "sentence": "" },
+  "data": {
+    "type": "chart_citation",
+    "name": "Revenue by region",
+    "chart_spec_type": "vega",
+    "chart_spec": "{\"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\", \"mark\": \"bar\", ...}"
+  }
+}
+```
+
+| 字段 | 说明 |
+|---|---|
+| `name` | 图表标题，可能为空。 |
+| `chart_spec_type` | 规格对应的图表库：`vega`，包括 Vega-Lite。 |
+| `chart_spec` | 图表规格，是一个 JSON 字符串。解析后交给 Vega 渲染器绘制，例如 [vega-embed](https://github.com/vega/vega-embed)。 |
 
 ### 跟踪任务
 
