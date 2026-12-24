@@ -147,6 +147,14 @@ Agent 可以检索（文档和记忆）但不会写入的其他项目。用于�
 </Expandable>
 </ParamField>
 
+<ParamField body="artifactContract" type="integer" default="1">
+响应以什么方式指向文件。`1` 返回临时下载链接。`2` 返回不会过期的[文件引用](#文件引用)，需要文件时再用它换取下载链接。其他值返回 `400`。
+</ParamField>
+
+<ParamField body="citationNodes" type="string" default="all">
+`result` artifact 里的[引用图](#引用图)带哪些来源：`all` 为 Agent 报告的全部来源；`cited` 只带回答引用到的来源，以及它们所依据的来源。其他值返回 `400`。只在开启 `citations` 能力时有作用，与 `artifactContract` 取哪个值无关。
+</ParamField>
+
 ### 按消息开启能力
 
 `overrides.capabilitiesOverride` 用来给单条消息额外开启能力。它是一个对象：键是能力名，值是该能力的配置。能力名及其字段一律用蛇形命名（snake_case），与周围的驼峰字段不同（也接受 `webSearch`、`openDatasets` 这样的驼峰写法）。
@@ -769,6 +777,8 @@ Agent 的工具调用以 `data` part 的形式出现，用 `metadata.adk_type` �
 | `citation_graph` | 各个来源，放在 `nodes` 下，以 `node_id` 为键。来源的 `parent_node_ids` 指出它依据哪些来源，例如一段文字出自哪份文档。 |
 | `output_ref_map` | 回答中的哪些片段引用了哪些编号。 |
 
+[`citationNodes`](#运行配置) 设为 `cited` 时，图里只有回答引用到的来源，以及它们所依据的来源。回答没有引用任何来源时，不返回这个 part。
+
 #### 图表
 
 消息同时开启 `vega` 和 `citations` 时，Agent 绘制的每张图表都以一条 `chart_citation` 返回。你收到的是图表的规格，需要自行渲染：
@@ -791,6 +801,89 @@ Agent 的工具调用以 `data` part 的形式出现，用 `metadata.adk_type` �
 | `name` | 图表标题，可能为空。 |
 | `chart_spec_type` | 规格对应的图表库：`vega`，包括 Vega-Lite。 |
 | `chart_spec` | 图表规格，是一个 JSON 字符串。解析后交给 Vega 渲染器绘制，例如 [vega-embed](https://github.com/vega/vega-embed)。 |
+
+### 文件引用
+
+下载链接会过期，存下来的链接之后就打不开了。如果要长期指向一个文件，请在发送消息时传 `artifactContract: 2`：
+
+```json
+"metadata": {
+  "memorylake": {
+    "artifactContract": 2,
+    "citationNodes": "cited",
+    "overrides": { "capabilitiesOverride": { "citations": {} } }
+  }
+}
+```
+
+这时响应里原本的存储地址会换成引用，例如 `memorylake://blob/...`。引用不会过期，本身也不授予访问权限，所以可以存下来，以后再换取链接。请把它当作不透明的字符串：不要解析，也不要自己拼接。
+
+| 位置 | 引用 | 下载链接 |
+|---|---|---|
+| 流里 Agent 生成的文件 | 文件 part 的 `metadata.ref` | `url` |
+| `result` artifact 里的[附件](#回答内容) | `uri` | 没有：`presign_url` 为空，请用引用换取 |
+| [引用来源](#引用来源) | `chunk_citation` 为 `chunk_uri`，`file_citation` 和 `chart_citation` 为 `uri`。并非每个来源都有 | `presign_url` |
+
+流里的文件如果无法生成链接，`url` 里就是引用本身，也没有 `metadata.ref`。[工具调用](#工具调用)的输出不做转换。
+
+这个选择对该消息发起的任务生效，之后不能再为这个任务更改。
+
+#### 用引用换取链接
+
+`POST {baseUrl}/refs:resolve`（v0.3：`{baseUrl}/v1/refs:resolve`）一次最多可以为 100 个引用换取下载链接。走 JSON-RPC 时调用 `ResolveRefs`（v0.3：`refs/resolve`），`params` 与下面的请求体相同，`result` 与下面的响应体相同。
+
+```json
+{
+  "refs": [
+    { "uri": "memorylake://workspace/ws-1/report.md", "contentHash": "90bae54ceb3b397d40914f65ce8a0522" },
+    { "uri": "memorylake://blob/k7Qd2mZp" }
+  ]
+}
+```
+
+`uri` 请按收到的原样传入。`contentHash` 可选：传入附件的 `content_hash`，就能知道文件之后有没有变过。
+
+```json
+{
+  "results": [
+    {
+      "uri": "memorylake://workspace/ws-1/report.md",
+      "status": "ok",
+      "presignUrl": "https://...",
+      "headers": null,
+      "expiresAt": "2026-12-01T10:15:00Z",
+      "stale": false,
+      "contentHash": "90bae54ceb3b397d40914f65ce8a0522",
+      "detail": null
+    },
+    {
+      "uri": "memorylake://blob/k7Qd2mZp",
+      "status": "not_found",
+      "presignUrl": null,
+      "headers": null,
+      "expiresAt": null,
+      "stale": false,
+      "contentHash": null,
+      "detail": null
+    }
+  ]
+}
+```
+
+每个引用对应一条结果，顺序与请求一致。某个引用失败不影响其他引用。
+
+| 字段 | 说明 |
+|---|---|
+| `uri` | 你传入的引用。 |
+| `status` | `ok` 成功；`forbidden` 没有访问该文件的权限；`not_found` 文件已不存在；`unsupported` 不是可以换取链接的引用；`error` 其他错误，请稍后重试。 |
+| `presignUrl` | 下载链接，`status` 为 `ok` 时才有。请立即使用；要保存的是引用，不是链接。 |
+| `headers` | 下载时必须带上的请求头，没有则为 `null`。 |
+| `expiresAt` | 链接的失效时间，通常是 15 分钟后。链接不过期或失效时间未知时为 `null`。 |
+| `stale` | 文件与你传入的 `contentHash` 不再一致时为 `true`，此时链接指向当前版本。一致，或没有传 `contentHash` 时为 `false`。无法比较时为 `null`。 |
+| `contentHash` | 文件当前的哈希值，已知时才有。 |
+| `detail` | 简短的原因，只在 `unsupported` 和 `error` 时才有。 |
+
+`refs` 为空或超过 100 个时，整个请求被拒绝，返回 `400 INVALID_ARGUMENT`（JSON-RPC：`-32602`）。
 
 ### 跟踪任务
 
