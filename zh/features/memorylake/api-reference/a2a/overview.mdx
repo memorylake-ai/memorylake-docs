@@ -172,7 +172,7 @@ Agent 可以检索（文档和记忆）但不会写入的其他项目。用于�
 - **只对这一条消息生效。** 同一会话的下一条消息不带这个覆盖，就不会开启。
 - **Agent 默认没有这些能力。** 不传覆盖时，只有 Agent 自身配置了联网搜索或读取网页，它才会使用（见[创建 Agent](/zh/features/memorylake/api-reference/agents/create-agent) 的 `capabilities`）。`pii` 和 `vega` 只能在这里开启。
 - **传入的配置会替换 Agent 自身的配置。** 请给出该能力完整的配置，不要指望从 Agent 那里继承字段。例如 Agent 的 `web_search` 配置了 `open_datasets`，而这次只传 `"web_search": {}`，这条消息就不会检索任何 Open Data 数据集。
-- **只能开启，不能关闭。** 不传某个能力，即沿用 Agent 自身的配置；传 `null` 也关不掉 Agent 已有的能力。`{"enabled": false}` 更要避免：并没有 `enabled` 这个字段，它会被当成 `{}`，反而以默认配置**开启**该能力，即使 Agent 原本没有。需要不带某个能力运行时，请使用没有配置该能力的 Agent。
+- **只能开启，不能关闭。** 不传某个能力，即沿用 Agent 自身的配置；也不能靠传 `null` 或 `{"enabled": false}` 来关闭 Agent 已有的能力。需要不带某个能力运行时，请使用没有配置该能力的 Agent。
 
 <Warning>
 **写错不会报错。** 拼错的能力名会被忽略。某个能力的配置不合法时（例如 `open_datasets` 传成字符串、`web_search` 传成 `true`），整个能力会被丢弃，请求照常返回 200，只是这次没有该能力。不认识的 Open Data 标识符会被跳过，全部无效时只做普通联网搜索。只有 `capabilitiesOverride` 本身不是对象（例如传成数组）时才会返回 400。如果 Agent 表现得像是没开某个能力，请先核对你请求里的能力名和配置。
