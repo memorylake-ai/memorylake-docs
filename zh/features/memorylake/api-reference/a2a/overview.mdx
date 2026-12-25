@@ -142,7 +142,7 @@ Agent 可以检索（文档和记忆）但不会写入的其他项目。用于�
   </ParamField>
 
   <ParamField body="capabilitiesOverride" type="object">
-  为这一条消息额外开启的能力，键是能力名，值是该能力的配置。可用 `web_search`、`web_fetch`、`pii`、`vega`。各能力的作用，以及它与 Agent 自身配置的关系，见[按消息开启能力](#按消息开启能力)。
+  为这一条消息额外开启的能力，键是能力名，值是该能力的配置。可用 `web_search`、`web_fetch`、`pii`、`vega`、`citations`。各能力的作用，以及它与 Agent 自身配置的关系，见[按消息开启能力](#按消息开启能力)。
   </ParamField>
 </Expandable>
 </ParamField>
@@ -165,7 +165,8 @@ Agent 可以检索（文档和记忆）但不会写入的其他项目。用于�
   "web_search": { "open_datasets": ["research/academic"] },
   "web_fetch": {},
   "pii": {},
-  "vega": {}
+  "vega": {},
+  "citations": {}
 }
 ```
 
@@ -175,11 +176,12 @@ Agent 可以检索（文档和记忆）但不会写入的其他项目。用于�
 | `web_fetch` | 按 URL 读取网页正文，例如用户发来一个链接请 Agent 总结。 | 无，传 `{}`。 |
 | `pii` | 在消息发给模型之前遮盖个人信息：邮箱、中国大陆手机号与身份证号、银行卡号、IP 地址等会被替换成 `[EMAIL_REDACTED]` 这样的占位符。模型看到的是占位符而不是原值，所以回答里也只有占位符；会话记录保留原文。**并非所有内容都会遮盖：** 消息带有图片时，其中的文字不会遮盖；Agent 检索到的记忆也不会遮盖。 | 无，传 `{}`。 |
 | `vega` | 生成图表：Agent 可以把数据画成柱状图、折线图、饼图、散点图等图表。 | 无，传 `{}`。 |
+| `citations` | 标注来源：响应会给出回答依据的来源。见[引用来源](#引用来源)。 | 无，传 `{}`。 |
 
 使用时请注意：
 
 - **只对这一条消息生效。** 同一会话的下一条消息不带这个覆盖，就不会开启。
-- **Agent 默认没有这些能力。** 不传覆盖时，只有 Agent 自身配置了联网搜索或读取网页，它才会使用（见[创建 Agent](/zh/features/memorylake/api-reference/agents/create-agent) 的 `capabilities`）。`pii` 和 `vega` 只能在这里开启。
+- **Agent 默认没有这些能力。** 不传覆盖时，只有 Agent 自身配置了联网搜索或读取网页，它才会使用（见[创建 Agent](/zh/features/memorylake/api-reference/agents/create-agent) 的 `capabilities`）。`pii`、`vega` 和 `citations` 只能在这里开启。`vega` 要和 `citations` 一起开启：图表[以引用的形式返回](#图表)，只开 `vega` 收不到图表。
 - **传入的配置会替换 Agent 自身的配置。** 请给出该能力完整的配置，不要指望从 Agent 那里继承字段。例如 Agent 的 `web_search` 配置了 `open_datasets`，而这次只传 `"web_search": {}`，这条消息就不会检索任何 Open Data 数据集。
 - **只能开启，不能关闭。** 不传某个能力，即沿用 Agent 自身的配置；也不能靠传 `null` 或 `{"enabled": false}` 来关闭 Agent 已有的能力。需要不带某个能力运行时，请使用没有配置该能力的 Agent。
 
@@ -664,7 +666,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/ws-
 </ResponseField>
 
 <ResponseField name="history" type="array">
-你发出的消息，之后按顺序是 Agent 的消息：执行过程中写的文字、思考内容，以及[工具调用](#工具调用)。连续的文字会合并成一条消息。`configuration.historyLength` 只保留最后 N 条，传 `0` 时不返回 `history`。
+你发出的消息，之后按顺序是 Agent 的消息：执行过程中写的文字、思考内容、[工具调用](#工具调用)，以及[引用来源](#引用来源)。连续的文字会合并成一条消息。`configuration.historyLength` 只保留最后 N 条，传 `0` 时不返回 `history`。
 </ResponseField>
 
 传 `returnImmediately: true`（v1.0）或 `blocking: false`（v0.3）时，任务一创建就返回：状态为 `TASK_STATE_SUBMITTED`（也可能已经是 `TASK_STATE_WORKING`），`history` 里只有你发出的消息，没有 artifact。任务会在后台继续执行；要拿到回答，请[订阅这个任务](#跟踪任务)。
@@ -681,6 +683,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/ws-
    - 一段回答文字。文字是**增量**下发的，需要依次拼接；每段都有自己的 `messageId`；
    - 一段思考内容，带 `metadata.adk_thought: true`；
    - 一次[工具调用或工具结果](#工具调用)；
+   - 一批[引用来源](#引用来源)，仅在开启 `citations` 能力时出现；
    - Agent 生成的文件，形如 `{"url": "...", "mediaType": "...", "filename": "..."}`。
 4. **`artifactUpdate`**：回答，见[回答内容](#回答内容)。
 5. **`statusUpdate`**：最终状态，`TASK_STATE_COMPLETED`、`TASK_STATE_FAILED`（`status.message` 里是错误说明）或 `TASK_STATE_CANCELED`。之后流结束。Agent [向你提问](#回复-agent-的提问)时，流会在 `TASK_STATE_INPUT_REQUIRED` 处结束，没有 artifact。
@@ -721,7 +724,7 @@ data: {"statusUpdate": {"taskId": "run-7828…6073", "contextId": "ctx-demo-1", 
 | 附件 | `{"data": {"kind": "attachments", "attachments": [...]}}` | Agent 生成的文件。每项包含 `name`、`mime_type`、`presign_url`（下载链接）和 `description`；文件保存失败时 `committed` 为 `false`，`error` 说明原因。这里和流里的文件链接都是临时的，请在收到时就下载：重新订阅任务拿到的是同一个链接，不会换成新的。 |
 | 推荐追问 | `{"data": {"kind": "recommended_questions", "questions": ["..."]}}` | 用户接下来可能想问的问题。只在 Agent 给出推荐时出现。 |
 
-artifact 和流里还可能出现其他 `data` part。遇到不认识的 `kind`，或者没有 `kind` 的 `data` part，跳过即可。`data` part 里的数字会以浮点数返回，例如 `2` 会变成 `2.0`。
+artifact 和流里还可能出现其他 `data` part。`data` part 按 `kind` 识别，[工具调用](#工具调用)和[引用来源](#引用来源)则按 `metadata.adk_type` 识别；认不出的跳过即可。`data` part 里的数字会以浮点数返回，例如 `2` 会变成 `2.0`。
 
 ### 工具调用
 
@@ -733,6 +736,91 @@ Agent 的工具调用以 `data` part 的形式出现，用 `metadata.adk_type` �
 | `function_response` | `{"id", "name", "response"}` | 工具结果，`id` 与对应的调用一致。`response` 通常是 JSON 编码后的字符串；工具出错时为 `{"error": "..."}`，有错误码时还会带 `code`。 |
 
 工具调用上可能还带有 `metadata.adk_thought_signature`，这是一个不透明的值，忽略即可。
+
+### 引用来源
+
+消息开启 [`citations` 能力](#按消息开启能力)后，Agent 会给出回答所依据的来源。引用以 `data` part 的形式返回，`metadata.adk_type` 为 `annotation`：在流里出现在 `result` artifact 之前，在 `history` 里也有。artifact 的文字里不带引用标记，请根据这些引用自行添加。并非每句话都有引用；回答没有引用任何来源时，不会出现这种 part。
+
+```json
+{
+  "data": {
+    "annotations": [
+      {
+        "annotation_id": "1",
+        "matcher": { "type": "sentence", "sentence": "Full-time employees accrue 15 days of paid leave per year" },
+        "data": {
+          "type": "chunk_citation",
+          "source_file_name": "employee-handbook.pdf",
+          "source_file_mime_type": "chunk/text",
+          "content": "Full-time employees accrue 15 days of paid leave per calendar year..."
+        }
+      }
+    ]
+  },
+  "metadata": { "adk_type": "annotation" }
+}
+```
+
+`annotations` 里的每一项把回答中的一句话对应到一个来源：
+
+| 字段 | 说明 |
+|---|---|
+| `annotation_id` | 引用编号，字符串。从 1 开始，按在回答里首次出现的顺序编号。同一个来源支撑多句话时，每句话各返回一项，编号相同。 |
+| `matcher.sentence` | 该来源支撑的那句话。在回答文字里找到它，就能确定标记的位置。来源是图片或图表时为空，因为没有对应的文字。 |
+| `data` | 来源，字段取决于 `data.type`。 |
+
+| `data.type` | 来源 | 主要字段 |
+|---|---|---|
+| `chunk_citation` | 项目文档里的段落、表格或图片 | 见下文 |
+| `file_citation` | 数据表，或由数据表计算出的结果 | `name` |
+| `url_citation` | 网页 | `url`、`title` |
+| `quote` | 记忆 | `content` |
+| `chart_citation` | Agent 绘制的图表 | 见[图表](#图表) |
+
+遇到不认识的类型请跳过，这里没有说明的字段请忽略。
+
+`chunk_citation` 有以下字段：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `source_file_name` | string | 文档名称。 |
+| `source_file_mime_type` | string | 文字和表格为 `chunk/text`，图片为 `chunk/figure`。 |
+| `content` | string | 段落的文字。可能被截短，开头也可能带有标明页码的说明。 |
+
+同一份文档里的文字段落共用一个引用编号，这时 `content` 只包含其中一段。
+
+#### 引用图
+
+`result` artifact 里还有一个 `data` part，包含回答背后的来源以及它们之间的派生关系。它没有 `kind`，请按 `citation_graph` 字段识别：
+
+| 字段 | 说明 |
+|---|---|
+| `citations` | 每个引用编号（`citation_index`）对应图中的哪个来源（`node_id`）。 |
+| `citation_graph` | 各个来源，放在 `nodes` 下，以 `node_id` 为键。来源的 `parent_node_ids` 指出它依据哪些来源，例如一段文字出自哪份文档。 |
+| `output_ref_map` | 回答中的哪些片段引用了哪些编号。 |
+
+#### 图表
+
+消息同时开启 `vega` 和 `citations` 时，Agent 绘制的每张图表都以一条 `chart_citation` 返回。你收到的是图表的规格，需要自行渲染：
+
+```json
+{
+  "annotation_id": "2",
+  "matcher": { "type": "sentence", "sentence": "" },
+  "data": {
+    "type": "chart_citation",
+    "name": "Revenue by region",
+    "chart_spec_type": "vega",
+    "chart_spec": "{\"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\", \"mark\": \"bar\", ...}"
+  }
+}
+```
+
+| 字段 | 说明 |
+|---|---|
+| `name` | 图表标题，可能为空。 |
+| `chart_spec_type` | 规格对应的图表库：`vega`，包括 Vega-Lite。 |
+| `chart_spec` | 图表规格，是一个 JSON 字符串。解析后交给 Vega 渲染器绘制，例如 [vega-embed](https://github.com/vega/vega-embed)。 |
 
 ### 跟踪任务
 
@@ -873,4 +961,4 @@ MemoryLake 不支持的 JSON-RPC 方法也这样拒绝，返回 `400`，而不�
 
 - **JSON-RPC。** result 直接就是任务，带 `"kind": "task"`。流事件带 `"kind": "status-update"` 或 `"artifact-update"`，最后一个状态更新带 `"final": true`，但 Agent 在等你回复时例外：这时流以状态 `input-required` 结束，且为 `"final": false`。状态用小写，例如 `completed`、`failed`、`canceled`、`submitted`、`working`、`input-required`；角色为 `user` 和 `agent`。每个 part 都带 `kind`：`{"kind": "text", "text": ...}`、`{"kind": "data", "data": {...}}` 或 `{"kind": "file", "file": {...}}`。
 - **REST。** 状态拼写与 v1.0 相同，只有已取消拼作 `TASK_STATE_CANCELLED`。消息的 part 放在 `content` 下而不是 `parts`，data part 的形式是 `{"data": {"data": {...}}}`。`GET` 返回的任务不带 `timestamp`。
-- **REST 的默认值。** 不传 `blocking` 时，`message:send` 会立即返回而不是等待；不传 `historyLength` 时不返回 `history`。请显式设置这两个字段。
+- **REST 的默认值。** 不传 `blocking` 时，`message:send` 会立即返回而不是等待；不传 `historyLength` 时不返回 `history`，其中的[引用来源](#引用来源)也就拿不到。请显式设置这两个字段。

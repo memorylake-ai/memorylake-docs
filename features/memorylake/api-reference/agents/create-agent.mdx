@@ -40,7 +40,7 @@ Model to use for the agent (e.g. `gpt-4o`, `claude-sonnet-4-20250514`)
 </ParamField>
 
 <ParamField body="capabilities" type="object">
-Capabilities the agent has in every conversation, keyed by capability name with each capability's configuration as the value. You can set `web_search` and `web_fetch` here, in the same form as [`capabilitiesOverride`](/features/memorylake/api-reference/a2a/overview#turn-on-capabilities-per-message) in an A2A message; `pii` and `vega` can only be turned on per message. A name this field doesn't recognize is dropped without an error. Omit the field and the agent has neither.
+Capabilities the agent has in every conversation, keyed by capability name with each capability's configuration as the value. You can set `web_search` and `web_fetch` here, in the same form as [`capabilitiesOverride`](/features/memorylake/api-reference/a2a/overview#turn-on-capabilities-per-message) in an A2A message; `pii`, `vega` and `citations` can only be turned on per message. A name this field doesn't recognize is dropped without an error. Omit the field and the agent has neither.
 </ParamField>
 
 <ParamField body="policies" type="object">
