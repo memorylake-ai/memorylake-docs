@@ -120,7 +120,7 @@ When creating a file or folder, pick a conflict strategy on the request:
 
 | Strategy | Behavior | `item_id` |
 |---|---|---|
-| `rename` *(default)* | Append `_N` suffix (`report_1.pdf`). Always succeeds. | New |
+| `rename` *(default)* | Append `_N` suffix: before a file's extension (`report_1.pdf`), at the end of a folder's name (`release.2026_1`). Always succeeds. | New |
 | `deny` | Return `409 DRIVE_ITEM_CONFLICT` if the name is taken. | — |
 | `overwrite` | File-only. Overwrite the existing file's content in place. | **Preserved** |
 | `replace` | File-only. Delete the existing file and create a new one. | New |
@@ -133,6 +133,8 @@ Two more conflicts answer `409` and write nothing:
 
 - `replace` returns `409 DRIVE_REPLACE_STOPPED_INHERITANCE` when the existing file has stopped inheriting permissions from its folder (its `no_inherit` is `true`).
 - `overwrite` and `replace` return `409 DRIVE_ITEM_CONFLICT` when another item took the name after your permissions were checked. Retrying is safe.
+
+To overwrite a file you already have the ID of, and optionally rename it in the same step, use [Overwrite File Content](/features/memorylake/api-reference/library/overwrite-item-content). On a file uploaded to MemoryLake, both ways of overwriting keep the earlier content as a past version: see [List File Versions](/features/memorylake/api-reference/library/list-file-versions).
 
 ## System attributes
 
@@ -194,7 +196,11 @@ Page through the contents of a folder.
 </Card>
 
 <Card title="Download Item" icon="download" href="/features/memorylake/api-reference/library/download-item">
-Download the content of a file.
+Download the content of a file, or one of its versions.
+</Card>
+
+<Card title="List File Versions" icon="clock-rotate-left" href="/features/memorylake/api-reference/library/list-file-versions">
+List a file's versions, newest first.
 </Card>
 
 <Card title="Create Upload" icon="cloud-arrow-up" href="/features/memorylake/api-reference/library/create-upload">
@@ -203,6 +209,10 @@ Start a chunked upload session and get pre-signed URLs.
 
 <Card title="Create Item" icon="plus" href="/features/memorylake/api-reference/library/create-item">
 Create a folder, or finalize an upload as a file item.
+</Card>
+
+<Card title="Overwrite File Content" icon="file-pen" href="/features/memorylake/api-reference/library/overwrite-item-content">
+Replace a file's content, and optionally rename it, keeping its ID.
 </Card>
 
 <Card title="Delete Item" icon="trash" href="/features/memorylake/api-reference/library/delete-item">
