@@ -156,6 +156,14 @@ Run options for this message.
 </Expandable>
 </ParamField>
 
+<ParamField body="artifactContract" type="integer" default="1">
+How the response points to files. `1` returns temporary download links. `2` returns [references](#file-references) that don't expire, which you exchange for a download link whenever you need the file. Any other value is rejected with `400`.
+</ParamField>
+
+<ParamField body="citationNodes" type="string" default="all">
+Which sources the [citation graph](#citation-graph) in the `result` artifact carries: `all` for every source the agent reports, or `cited` for only the sources the answer cites and the ones those derive from. Any other value is rejected with `400`. It has an effect only when the `citations` capability is on, and works with either `artifactContract`.
+</ParamField>
+
 ### Turn on capabilities per message
 
 `overrides.capabilitiesOverride` turns on extra capabilities for a single message. It is an object keyed by capability name, and each value is that capability's configuration. Capability names and their fields are snake_case, unlike the camelCase fields around them (camelCase spellings such as `webSearch` and `openDatasets` are also accepted).
@@ -799,6 +807,8 @@ The `result` artifact also carries a `data` part with the sources behind the ans
 | `citation_graph` | The sources, under `nodes` by `node_id`. A source's `parent_node_ids` name the ones it derives from, for example the document a passage comes from. |
 | `output_ref_map` | Which stretches of the answer cite which numbers. |
 
+With [`citationNodes`](#run-configuration) set to `cited`, the graph holds only the sources the answer cites and the ones those derive from. If the answer cites nothing, the part is left out.
+
 #### Charts
 
 When a message turns on both `vega` and `citations`, each chart the agent draws comes back as a `chart_citation`. You receive the chart's specification and draw it yourself:
@@ -821,6 +831,89 @@ When a message turns on both `vega` and `citations`, each chart the agent draws 
 | `name` | Title of the chart. It can be empty. |
 | `chart_spec_type` | The chart library the specification is for: `vega`, which covers Vega-Lite. |
 | `chart_spec` | The specification, as a JSON string. Parse it and pass it to a Vega renderer such as [vega-embed](https://github.com/vega/vega-embed). |
+
+### File references
+
+Download links expire, so a link you store stops working. To keep pointing to a file, send the message with `artifactContract: 2`:
+
+```json
+"metadata": {
+  "memorylake": {
+    "artifactContract": 2,
+    "citationNodes": "cited",
+    "overrides": { "capabilitiesOverride": { "citations": {} } }
+  }
+}
+```
+
+The response then carries references, such as `memorylake://blob/...`, in place of storage addresses. A reference doesn't expire and gives no access by itself, so you can store it and exchange it for a link later. Treat it as an opaque string: don't parse it or build one yourself.
+
+| Where | Reference | Download link |
+|---|---|---|
+| File the agent produced, in the stream | `metadata.ref` of the file part | `url` |
+| [Attachment](#the-answer) in the `result` artifact | `uri` | None: `presign_url` is empty. Exchange the reference. |
+| [Citation](#citations) | `chunk_uri` for a `chunk_citation`, `uri` for a `file_citation` or `chart_citation`. Not every source has one. | `presign_url` |
+
+If no link could be made for a file in the stream, its `url` holds the reference instead and there's no `metadata.ref`. The output of [tool calls](#tool-calls) isn't converted.
+
+The choice applies to the task the message starts, and can't be changed for that task afterward.
+
+#### Exchange references for links
+
+`POST {baseUrl}/refs:resolve` (v0.3: `{baseUrl}/v1/refs:resolve`) exchanges up to 100 references for download links. Over JSON-RPC, call `ResolveRefs` (v0.3: `refs/resolve`) with the same body as `params`; the response body below is then the `result`.
+
+```json
+{
+  "refs": [
+    { "uri": "memorylake://workspace/ws-1/report.md", "contentHash": "90bae54ceb3b397d40914f65ce8a0522" },
+    { "uri": "memorylake://blob/k7Qd2mZp" }
+  ]
+}
+```
+
+Send each `uri` exactly as you received it. `contentHash` is optional: pass the attachment's `content_hash` to learn whether the file has changed since.
+
+```json
+{
+  "results": [
+    {
+      "uri": "memorylake://workspace/ws-1/report.md",
+      "status": "ok",
+      "presignUrl": "https://...",
+      "headers": null,
+      "expiresAt": "2026-12-01T10:15:00Z",
+      "stale": false,
+      "contentHash": "90bae54ceb3b397d40914f65ce8a0522",
+      "detail": null
+    },
+    {
+      "uri": "memorylake://blob/k7Qd2mZp",
+      "status": "not_found",
+      "presignUrl": null,
+      "headers": null,
+      "expiresAt": null,
+      "stale": false,
+      "contentHash": null,
+      "detail": null
+    }
+  ]
+}
+```
+
+There's one result per reference, in the order you sent them. A reference that fails doesn't affect the others.
+
+| Field | Description |
+|---|---|
+| `uri` | The reference, as you sent it. |
+| `status` | `ok`; `forbidden`, you don't have access to the file; `not_found`, the file is gone; `unsupported`, not a reference that can be exchanged; or `error`, anything else, so try again later. |
+| `presignUrl` | The download link, when `status` is `ok`. Use it right away and store the reference, not the link. |
+| `headers` | Headers your download request must send, or `null`. |
+| `expiresAt` | When the link stops working, usually after 15 minutes. `null` when it doesn't expire or its expiry isn't known. |
+| `stale` | `true` when the file no longer matches the `contentHash` you sent; the link then opens the current version. `false` when it matches, or when you sent no `contentHash`. `null` when it couldn't be compared. |
+| `contentHash` | The file's current hash, when known. |
+| `detail` | A short reason, for `unsupported` and `error` only. |
+
+An empty `refs` or more than 100 references is rejected as a whole, with `400 INVALID_ARGUMENT` (JSON-RPC: `-32602`).
 
 ### Follow a task
 
