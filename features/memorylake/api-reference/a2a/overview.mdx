@@ -176,7 +176,7 @@ Run options for this message.
 | `web_fetch` | Reads a web page by URL, for example when the user shares a link and asks for a summary. | None. Pass `{}`. |
 | `pii` | Masks personal information before messages reach the model. Email addresses, mainland China mobile and ID card numbers, bank card numbers, IP addresses and similar values become placeholders such as `[EMAIL_REDACTED]`. The model sees the placeholders instead of the original values, so its answer contains only the placeholders. The conversation record keeps the original text. **Not everything is masked:** in a message that carries an image, the text isn't masked, and neither are memories the agent recalls. | None. Pass `{}`. |
 | `vega` | Draws charts: the agent can turn data into bar, line, pie, scatter and other charts. | None. Pass `{}`. |
-| `citations` | Cites sources: the response names the sources behind the answer. See [Citations](#citations). | None. Pass `{}`. |
+| `citations` | Cites sources: the response names the sources behind the answer and, for a passage in a PDF, its page and position. See [Citations](#citations). | None. Pass `{}`. |
 
 Keep in mind:
 
@@ -752,7 +752,12 @@ When a message turns on the [`citations` capability](#turn-on-capabilities-per-m
           "type": "chunk_citation",
           "source_file_name": "employee-handbook.pdf",
           "source_file_mime_type": "chunk/text",
-          "content": "Full-time employees accrue 15 days of paid leave per calendar year..."
+          "content": "Full-time employees accrue 15 days of paid leave per calendar year...",
+          "page_number": 4.0,
+          "bounding_boxes": [
+            { "page_number": 4.0, "left": 0.1173, "top": 0.8012, "right": 0.8888, "bottom": 0.9421 },
+            { "page_number": 5.0, "left": 0.1173, "top": 0.0987, "right": 0.8888, "bottom": 0.2134 }
+          ]
         }
       }
     ]
@@ -787,7 +792,24 @@ A `chunk_citation` has these fields:
 | `source_file_mime_type` | string | `chunk/text` for text and tables, `chunk/figure` for an image. |
 | `content` | string | Text of the passage. It can be shortened, and can start with a label that names its pages. |
 
-Text passages from the same document share one citation number, and `content` then holds only one of them.
+#### Page and position
+
+A `chunk_citation` also says where the passage is in its document, so you can open the document at that page and outline the source:
+
+| Field | Type | Description |
+|---|---|---|
+| `page_number` | number or `null` | The page the passage starts on, counting from 1. |
+| `bounding_boxes` | array or `null` | The rectangles the passage covers. A passage that runs over a page break has at least one on each page, so read the page from each box's own `page_number`. |
+
+`left`, `top`, `right` and `bottom` are fractions of the page's width and height, from 0 to 1, measured from the page's top-left corner. To draw a box, multiply `left` and `right` by the width of the rendered page, and `top` and `bottom` by its height.
+
+Keep in mind:
+
+- **A box outlines a region, not the exact words.** A table or an image is outlined as a whole. Text is outlined as the whole run of text on the page, up to the next table or image, so on a page of plain text the box covers most of the page.
+- **Either field can be `null`.** Both are `null` when the source has no pages, such as a spreadsheet or a plain text file, or when its position isn't known. A passage can also have a `page_number` without `bounding_boxes`.
+- **Word and PowerPoint files have pages too.** Their pages and positions refer to the file as MemoryLake rendered it, which can differ from what you see in Word or PowerPoint.
+- **One document can have several numbers.** Passages at different places in a document are separate citations, each with its own position.
+- **Page numbers arrive as floating point**, like every number in a `data` part: `4.0`, not `4`. Convert them before you use them as integers.
 
 #### Citation graph
 

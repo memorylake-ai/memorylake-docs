@@ -176,7 +176,7 @@ Agent 可以检索（文档和记忆）但不会写入的其他项目。用于�
 | `web_fetch` | 按 URL 读取网页正文，例如用户发来一个链接请 Agent 总结。 | 无，传 `{}`。 |
 | `pii` | 在消息发给模型之前遮盖个人信息：邮箱、中国大陆手机号与身份证号、银行卡号、IP 地址等会被替换成 `[EMAIL_REDACTED]` 这样的占位符。模型看到的是占位符而不是原值，所以回答里也只有占位符；会话记录保留原文。**并非所有内容都会遮盖：** 消息带有图片时，其中的文字不会遮盖；Agent 检索到的记忆也不会遮盖。 | 无，传 `{}`。 |
 | `vega` | 生成图表：Agent 可以把数据画成柱状图、折线图、饼图、散点图等图表。 | 无，传 `{}`。 |
-| `citations` | 标注来源：响应会给出回答依据的来源。见[引用来源](#引用来源)。 | 无，传 `{}`。 |
+| `citations` | 标注来源：响应会给出回答依据的来源；来源是 PDF 里的段落时，还会给出它的页码和位置。见[引用来源](#引用来源)。 | 无，传 `{}`。 |
 
 使用时请注意：
 
@@ -752,7 +752,12 @@ Agent 的工具调用以 `data` part 的形式出现，用 `metadata.adk_type` �
           "type": "chunk_citation",
           "source_file_name": "employee-handbook.pdf",
           "source_file_mime_type": "chunk/text",
-          "content": "Full-time employees accrue 15 days of paid leave per calendar year..."
+          "content": "Full-time employees accrue 15 days of paid leave per calendar year...",
+          "page_number": 4.0,
+          "bounding_boxes": [
+            { "page_number": 4.0, "left": 0.1173, "top": 0.8012, "right": 0.8888, "bottom": 0.9421 },
+            { "page_number": 5.0, "left": 0.1173, "top": 0.0987, "right": 0.8888, "bottom": 0.2134 }
+          ]
         }
       }
     ]
@@ -787,7 +792,24 @@ Agent 的工具调用以 `data` part 的形式出现，用 `metadata.adk_type` �
 | `source_file_mime_type` | string | 文字和表格为 `chunk/text`，图片为 `chunk/figure`。 |
 | `content` | string | 段落的文字。可能被截短，开头也可能带有标明页码的说明。 |
 
-同一份文档里的文字段落共用一个引用编号，这时 `content` 只包含其中一段。
+#### 页码与位置
+
+`chunk_citation` 还会给出段落在文档里的位置，你可以据此打开文档的对应页面，并框出来源：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `page_number` | number 或 `null` | 段落起始页的页码，从 1 开始。 |
+| `bounding_boxes` | array 或 `null` | 段落所占的矩形。跨页的段落在每一页上都至少有一个，所以页码请以每个矩形自己的 `page_number` 为准。 |
+
+`left`、`top`、`right`、`bottom` 是占页面宽度和高度的比例，取值 0 到 1，以页面左上角为原点。画框时，把 `left` 和 `right` 乘以渲染后页面的宽度，把 `top` 和 `bottom` 乘以高度。
+
+使用时请注意：
+
+- **框标出的是一块区域，不是具体的字句。** 表格和图片框的是整张表、整张图。文字框的是页面上连续的一整块文字，遇到表格或图片才断开，所以在纯文字页上，框会覆盖页面的大部分。
+- **两个字段都可能为 `null`。** 来源没有页（例如电子表格、纯文本文件），或者位置未知时，两个字段都是 `null`。也可能只有 `page_number`，没有 `bounding_boxes`。
+- **Word 和 PowerPoint 文件也有页码。** 页码和位置以 MemoryLake 渲染出的页面为准，可能与你在 Word 或 PowerPoint 里看到的不同。
+- **同一份文档可能有多个编号。** 文档里不同位置的段落是不同的引用，各有自己的位置。
+- **页码以浮点数返回**，与 `data` part 里的其他数字一样：是 `4.0` 而不是 `4`。当作整数使用前请先转换。
 
 #### 引用图
 
