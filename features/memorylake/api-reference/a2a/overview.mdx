@@ -19,6 +19,12 @@ https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/{workspaceId}/age
 
 Append standard A2A paths directly — for example `POST {baseUrl}/message:send` or `GET {baseUrl}/tasks/{taskId}`.
 
+The **agent card** sits next to the base URL, not under it. It lists the agent's name, description, skills and interfaces, and needs the same API key and permission as the other routes:
+
+```
+GET https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/{workspaceId}/agents/{agentId}/.well-known/agent-card.json
+```
+
 ## Protocol Versions
 
 MemoryLake exposes two parallel sets of A2A routes, one per protocol version, and each version is reachable over **two transports**: REST and JSON-RPC 2.0.
@@ -32,7 +38,9 @@ MemoryLake exposes two parallel sets of A2A routes, one per protocol version, an
 The `/v1/` path prefix refers to the older **A2A v0.3** wire format, not to protocol version 1.0. The un-prefixed routes implement the current **A2A v1.0** format. Make sure the request body shape matches the route you call — a v0.3-style REST body (`message.content`) is rejected by the v1.0 REST routes, and vice versa.
 </Warning>
 
-Over JSON-RPC, both versions post to the bare `{baseUrl}` and pick the operation with `method`: v1.0 uses `SendMessage`, `SendStreamingMessage`, `GetTask`, `CancelTask`, `SubscribeToTask`; v0.3 uses `message/send`, `message/stream`, `tasks/get`, `tasks/cancel`, `tasks/resubscribe`. The protocol version is negotiated from the method name, and v1.0 clients should also send `A2A-Version: 1.0`.
+Over JSON-RPC, both versions post to the bare `{baseUrl}` and pick the operation with `method`: v1.0 uses `SendMessage`, `SendStreamingMessage`, `GetTask`, `ListTasks`, `CancelTask` and `SubmitTaskFeedback`; v0.3 uses `message/send`, `message/stream`, `tasks/get` and `tasks/cancel`. The v1.0 methods require the header `A2A-Version: 1.0`: without it, the request is read as v0.3 and rejected with JSON-RPC error `-32009`. Don't send that header with v0.3 methods. The REST routes don't need it.
+
+To subscribe to a task, use the [REST route](#follow-a-task), whichever transport you send messages with. Subscribing over JSON-RPC (`SubscribeToTask`, `tasks/resubscribe`) isn't available at the moment.
 
 All four route families accept the same `configuration` object and the same MemoryLake extension described below. The two protocol versions spell the wait-for-completion switch differently:
 
@@ -41,16 +49,16 @@ All four route families accept the same `configuration` object and the same Memo
 | `returnImmediately` | v1.0 | boolean | `true` responds as soon as the task is created, without waiting for it to finish. Defaults to `false`: the response waits for the task to complete. v1.0 routes ignore `blocking`. |
 | `blocking` | v0.3 | boolean | `true` waits for the task to complete before responding. If you leave it out, the REST route returns immediately while the JSON-RPC method waits, so set it explicitly. |
 | `historyLength` | both | integer | Number of most recent messages from the task history to include in the response. `0` leaves `history` out. Leaving the field out returns the full history, except over v0.3 REST, where it leaves `history` out. |
-| `acceptedOutputModes` | both | array | Output MIME types the client can handle. |
+| `acceptedOutputModes` | both | array | Accepted for compatibility with the A2A specification. It has no effect on the answer. |
 
 <Note>
 **Push notifications aren't supported.** The agent card advertises `pushNotifications: false`, and no callbacks are sent for `pushNotificationConfig` (v0.3) or `taskPushNotificationConfig` (v1.0). To follow a task, stream the response or [subscribe to the task](#follow-a-task).
 </Note>
 
 <Warning>
-**One message at a time per conversation.** Messages that share a `contextId` belong to the same conversation, and a conversation processes one message at a time. While a message is still being processed, including a non-blocking send whose task has not finished, another message sent with the same `contextId` is rejected with `400 INVALID_ARGUMENT`, not queued. Wait for the previous response or task to finish before you send the next message. To run requests in parallel, give each one its own `contextId`.
+**One message at a time per conversation.** Messages that share a `contextId` belong to the same conversation, and a conversation processes one message at a time. While a message is still being processed, including a non-blocking send whose task has not finished or a task that's [waiting for your reply](#reply-to-a-question), another message sent with the same `contextId` is rejected with `400 INVALID_ARGUMENT`, not queued. Wait for the previous response or task to finish before you send the next message. To run requests in parallel, give each one its own `contextId`.
 
-**One agent per conversation.** A `contextId` belongs to the agent it was first used with. A message sent to a different agent with the same `contextId` is rejected. To talk to another agent, start a new conversation with a new `contextId`.
+**One agent and one actor per conversation.** A `contextId` belongs to the agent and the [actor](#memory-and-identity) it was first used with, and to the caller that started it. A message sent to a different agent, for a different actor or by a different caller with the same `contextId` is rejected. To change any of them, start a new conversation with a new `contextId`.
 </Warning>
 
 ## MemoryLake Extension
@@ -75,7 +83,8 @@ The end user this message comes from, as a MemoryLake actor ID (`actor-` followe
 
 - **Default:** the authenticated user's own actor in this workspace. If that user has no actor here, the request fails with `400 STATE_NOT_READY`.
 - **Must be** an actor bound to this workspace. Any other ID returns `400`, and a deleted actor returns `400 ACTOR_INACTIVE`.
-- **Permissions:** `workspace_actor:fact_add` and `workspace_actor:fact_search` on the actor. They're checked when the conversation starts, and again when a later message brings an actor the conversation hasn't had before.
+- **Permissions:** `workspace_actor:fact_add` and `workspace_actor:fact_search` on the actor. They're checked when the conversation starts.
+- **Fixed for the conversation.** If you set `actorId` on the first message, send the same value with every later message in that conversation. Leaving it out means your own actor, and a message for an actor who isn't part of the conversation returns `400`.
 </ParamField>
 
 <ParamField body="readWriteProjectIds" type="string[] | string">
@@ -106,7 +115,7 @@ The project that Library files and inline content attached to this message are i
 </ParamField>
 
 <ParamField body="skipMemory" type="boolean" default="false">
-`true` runs this message without memory: the agent doesn't search memories or project documents, and nothing from this message is written to memory. The conversation is still created, and access to the actor and projects is still checked.
+`true` runs this message without memory: the agent doesn't search memories or project documents, and nothing from this message is written to memory. The conversation is still created, and access to the actor and projects is still checked. Don't combine it with [attached files](#attach-files) or `document://` references: the agent can't read them without the project, and the task fails.
 </ParamField>
 
 ### Run configuration
@@ -142,7 +151,7 @@ Changes the agent's configuration for this message only. Anything you leave out 
 Run options for this message.
 <Expandable title="Run option fields">
   <ParamField body="language" type="string">
-  Language the agent responds in, given as a language name such as `English`, `Chinese` or `Japanese`. `en` is read as `English` and `zh` or `cn` as `Chinese`; any other value is used as written. Leave it out to have the agent reply in the language of the user's message.
+  Language the agent responds in, given as a language name such as `English`, `Chinese` or `Japanese`, or as a code: a language (`en`, `zh`, `ja`), a country with one main language (`cn`, `jp`, `kr`) or a locale (`en-US`, `zh-TW`, `pt-BR`). Codes aren't case-sensitive. A value that isn't recognized is used as written. Leave it out to have the agent reply in the language of the user's message.
   </ParamField>
 </Expandable>
 </ParamField>
@@ -164,7 +173,7 @@ Run options for this message.
 |---|---|---|
 | `web_search` | Searches the web. With `open_datasets`, it also searches MemoryLake's curated Open Data collections. | `open_datasets` (optional): array of collection identifiers from [List Open Data Collections](/features/memorylake/api-reference/a2a/list-open-data-collections). Pass `{}` for web search alone. |
 | `web_fetch` | Reads a web page by URL, for example when the user shares a link and asks for a summary. | None. Pass `{}`. |
-| `pii` | Masks personal information before messages reach the model. Email addresses, mainland China mobile and ID card numbers, bank card numbers, IP addresses and similar values become placeholders such as `[EMAIL_REDACTED]`. The model never sees the original values, so its answer contains only the placeholders. The conversation record keeps the original text. | None. Pass `{}`. |
+| `pii` | Masks personal information before messages reach the model. Email addresses, mainland China mobile and ID card numbers, bank card numbers, IP addresses and similar values become placeholders such as `[EMAIL_REDACTED]`. The model sees the placeholders instead of the original values, so its answer contains only the placeholders. The conversation record keeps the original text. **Not everything is masked:** in a message that carries an image, the text isn't masked, and neither are memories the agent recalls. | None. Pass `{}`. |
 | `vega` | Draws charts: the agent can turn data into bar, line, pie, scatter and other charts. | None. Pass `{}`. |
 
 Keep in mind:
@@ -172,7 +181,7 @@ Keep in mind:
 - **It applies to this message only.** The next message in the same conversation doesn't get the capability unless it carries the override too.
 - **Agents don't have these capabilities by default.** Without the override, an agent searches the web or reads pages only if its own configuration turns that on (see `capabilities` in [Create Agent](/features/memorylake/api-reference/agents/create-agent)). `pii` and `vega` can only be turned on here.
 - **What you pass replaces the agent's own configuration.** Send the complete configuration you want for a capability, and don't count on fields carrying over from the agent. For example, if the agent's `web_search` sets `open_datasets` and you pass `"web_search": {}`, this message searches no Open Data collections.
-- **You can turn capabilities on, not off.** Leaving a capability out keeps the agent's own setting, and `null` doesn't turn off a capability the agent has. `{"enabled": false}` is worse: there is no `enabled` field, so it reads as `{}` and turns the capability **on** with default settings, even for an agent that didn't have it. To run without a capability, use an agent that doesn't have it.
+- **You can turn capabilities on, not off.** Leaving a capability out keeps the agent's own setting, and neither `null` nor `{"enabled": false}` is a way to turn off a capability the agent has. To run without a capability, use an agent that doesn't have it.
 
 <Warning>
 **Mistakes don't return errors.** A misspelled capability name is ignored. If a capability's configuration is invalid, for example `open_datasets` given as a string or `web_search` given as `true`, the whole capability is dropped and the request still returns 200, just without it. Unknown Open Data identifiers are skipped, and if none are valid the agent searches the web only. The request fails with 400 only when `capabilitiesOverride` itself isn't an object, such as an array. If the agent acts as though a capability is off, check the capability names and configuration in your request first.
@@ -183,6 +192,16 @@ Keep in mind:
 Sending a message spans three independent choices — **protocol version** (v1.0 / v0.3) × **method** (send / stream) × **transport** (REST / JSON-RPC) — so there are eight valid combinations. All eight are shown below.
 
 Paths below are relative to the base URL; JSON-RPC always posts to the bare base URL and selects the operation with `method`.
+
+Every message has these fields, whichever combination you use:
+
+| Message field | Required | Description |
+|---|---|---|
+| `messageId` | Yes | An ID you generate for the message, such as a UUID. A message without one is rejected. |
+| `role` | Yes | `ROLE_USER`, or `user` over v0.3 JSON-RPC. |
+| `parts` | Yes | The text and [files](#attach-files) of the message. Over v0.3 REST the field is `content`. The agent doesn't read `data` parts. |
+| `contextId` | No | The conversation to continue, at most 255 characters. Leave it out to start a new one. |
+| `taskId` | No | Only for [replying to a question](#reply-to-a-question) from the agent. |
 
 | # | Combination | Request | Headers |
 |---|---|---|---|
@@ -210,6 +229,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/ws-
   -H 'Content-Type: application/json' \
   -d '{
     "message": {
+      "messageId": "msg-1",
       "role": "ROLE_USER",
       "parts": [
         { "text": "How do I configure two-factor authentication?" }
@@ -245,6 +265,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/ws-
   -H 'Accept: text/event-stream' \
   -d '{
     "message": {
+      "messageId": "msg-2",
       "role": "ROLE_USER",
       "parts": [
         { "text": "Summarize our last meeting notes" }
@@ -265,6 +286,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/ws-
   -H 'Content-Type: application/json' \
   -d '{
     "message": {
+      "messageId": "msg-3",
       "role": "ROLE_USER",
       "content": [
         { "text": "How do I configure two-factor authentication?" }
@@ -290,6 +312,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/ws-
   -H 'Accept: text/event-stream' \
   -d '{
     "message": {
+      "messageId": "msg-4",
       "role": "ROLE_USER",
       "content": [
         { "text": "Summarize our last meeting notes" }
@@ -307,7 +330,7 @@ curl -X POST 'https://app.memorylake.ai/openapi/memorylake/api/v3/workspaces/ws-
 
 ### JSON-RPC transport
 
-Both versions share the same path — `POST {baseUrl}` with no suffix. The version comes from the method name; v1.0 clients should also send `A2A-Version: 1.0`.
+Both versions share the same path — `POST {baseUrl}` with no suffix. The v1.0 methods require the header `A2A-Version: 1.0`; don't send it with the v0.3 methods.
 
 <CodeGroup>
 ```bash 5 · v1.0 send
@@ -454,6 +477,7 @@ Each route family spells the file part differently. Every example below attaches
 ```json v1.0 REST (message:send, message:stream)
 {
   "message": {
+    "messageId": "msg-1",
     "role": "ROLE_USER",
     "parts": [
       { "text": "Compare these two reports." },
@@ -492,6 +516,7 @@ Each route family spells the file part differently. Every example below attaches
 ```json v0.3 REST (/v1/message:send, /v1/message:stream)
 {
   "message": {
+    "messageId": "msg-2",
     "role": "ROLE_USER",
     "content": [
       { "text": "Compare these two reports." },
@@ -545,6 +570,7 @@ A `document://{projectId}/{documentId}` reference points the agent at a document
 ```json v1.0 REST
 {
   "message": {
+    "messageId": "msg-3",
     "role": "ROLE_USER",
     "parts": [
       { "text": "Summarize the risks in this report." },
@@ -625,7 +651,7 @@ The conversation this task belongs to. Send it as `message.contextId` to continu
 <ResponseField name="status" type="object">
 <Expandable title="Status fields">
   <ResponseField name="state" type="string">
-  `TASK_STATE_COMPLETED`, `TASK_STATE_FAILED` or `TASK_STATE_CANCELED` once the task has finished; `TASK_STATE_SUBMITTED` or `TASK_STATE_WORKING` while it's still running.
+  `TASK_STATE_COMPLETED`, `TASK_STATE_FAILED` or `TASK_STATE_CANCELED` once the task has finished; `TASK_STATE_SUBMITTED` or `TASK_STATE_WORKING` while it's still running; `TASK_STATE_INPUT_REQUIRED` while the agent is [waiting for your reply](#reply-to-a-question).
   </ResponseField>
   <ResponseField name="message" type="object">
   Only on a failed task: a message whose `parts[0].text` describes the error.
@@ -643,6 +669,8 @@ Your message, followed by the agent's messages in order: text it wrote along the
 
 With `returnImmediately: true` (v1.0) or `blocking: false` (v0.3), the response comes back as soon as the task is created. The task is in `TASK_STATE_SUBMITTED` (or already `TASK_STATE_WORKING`), `history` holds only your message, and there are no artifacts. The task keeps running; to get its answer, [subscribe to it](#follow-a-task).
 
+**A request waits up to 5 minutes.** If the task takes longer, the request returns `500` while the task keeps running. For long tasks, stream the response, or send with `returnImmediately: true` (v0.3: `blocking: false`) and subscribe. If a request has already timed out, find its task with [List tasks](#list-tasks), then subscribe to it.
+
 ### Stream
 
 `message:stream` responds with `text/event-stream`. Each `data:` line is one JSON event, in this order:
@@ -655,7 +683,7 @@ With `returnImmediately: true` (v1.0) or `blocking: false` (v0.3), the response 
    - a [tool call or tool result](#tool-calls);
    - a file the agent created, as `{"url": "...", "mediaType": "...", "filename": "..."}`.
 4. **`artifactUpdate`** with the answer. See [The answer](#the-answer).
-5. **`statusUpdate`** with the final state, `TASK_STATE_COMPLETED`, `TASK_STATE_FAILED` (with the error in `status.message`) or `TASK_STATE_CANCELED`. The stream then ends.
+5. **`statusUpdate`** with the final state, `TASK_STATE_COMPLETED`, `TASK_STATE_FAILED` (with the error in `status.message`) or `TASK_STATE_CANCELED`. The stream then ends. It also ends, without an artifact, at `TASK_STATE_INPUT_REQUIRED`, when the agent [asks you a question](#reply-to-a-question).
 
 Use the text chunks for live display, and take the final answer from the artifact. The chunks also carry text the agent writes before calling a tool, while the artifact's text is the finished answer. Lines that start with `:` are keep-alive comments; ignore them.
 
@@ -681,6 +709,8 @@ data: {"statusUpdate": {"taskId": "run-7828…6073", "contextId": "ctx-demo-1", 
 
 IDs are shortened with `…` and repeated fields are elided for readability.
 
+**Closing the stream cancels the task.** If you disconnect from `message:stream` before the final status, the task is canceled, and you can't subscribe to a canceled task. For a task that has to survive a lost connection, send with `returnImmediately: true` (v0.3: `blocking: false`) and [subscribe](#follow-a-task) instead: closing a subscription doesn't affect the task, and you can subscribe again.
+
 ### The answer
 
 The `result` artifact holds the answer as a list of parts:
@@ -688,7 +718,7 @@ The `result` artifact holds the answer as a list of parts:
 | Part | Shape | Description |
 |---|---|---|
 | Answer text | `{"text": "..."}` | The final answer. |
-| Attachments | `{"data": {"kind": "attachments", "attachments": [...]}}` | Files the agent produced. Each item has `name`, `mime_type`, `presign_url` (a download URL) and `description`. When a file couldn't be saved, `committed` is `false` and `error` says why. |
+| Attachments | `{"data": {"kind": "attachments", "attachments": [...]}}` | Files the agent produced. Each item has `name`, `mime_type`, `presign_url` (a download URL) and `description`. When a file couldn't be saved, `committed` is `false` and `error` says why. File URLs, here and in the stream, are temporary: download the file when you receive it, because subscribing to the task again returns the same URL, not a fresh one. |
 | Suggested questions | `{"data": {"kind": "recommended_questions", "questions": ["..."]}}` | Follow-up questions the user might ask next. Present only when the agent suggests some. |
 
 Other `data` parts may appear in the artifact and in the stream. Skip any `data` part whose `kind` you don't recognize, or that has no `kind`. Numbers inside `data` parts come back as floating point, so `2` arrives as `2.0`.
@@ -708,7 +738,104 @@ A function call may also carry `metadata.adk_thought_signature`, an opaque value
 
 `GET {baseUrl}/tasks/{taskId}` (v0.3: `{baseUrl}/v1/tasks/{taskId}`) returns only the task's `id`, `contextId` and `status`, with `state` and `timestamp`. It has no answer, no history, and no error text for a failed task.
 
+You can only reach tasks you started yourself with this agent. A task started by another caller in your team is treated as one that doesn't exist (`404`).
+
 To get the answer of a task you didn't wait for, subscribe to it: `GET {baseUrl}/tasks/{taskId}:subscribe` (v0.3: `{baseUrl}/v1/tasks/{taskId}:subscribe`) with `Accept: text/event-stream`. It replays the task's events from the beginning in the same format as `message:stream`, without the leading `task` event, and follows the task live until it finishes. A task that has failed or been canceled can't be subscribed to.
+
+If the task stops to [ask you a question](#reply-to-a-question), the subscription reports `TASK_STATE_INPUT_REQUIRED` and stays open. Replaying a task whose question has been answered shows that status in the middle of the stream, followed by the rest of the task.
+
+### Reply to a question
+
+An agent that's set up to ask questions can stop and wait for a decision from you. The task then goes to `TASK_STATE_INPUT_REQUIRED`: a `message:stream` ends with that status, and a waiting `message:send` returns with it. There's no `result` artifact yet. The status itself has no message; the question is in the [tool call](#tool-calls) before it, named `ask_user_question`, in the stream and in `history`:
+
+```json
+{
+  "data": {
+    "id": "call_1",
+    "name": "ask_user_question",
+    "args": {
+      "questions": [
+        {
+          "header": "Region",
+          "question": "Which region should the report cover?",
+          "options": ["North America", "Europe"],
+          "select": "single"
+        }
+      ]
+    }
+  },
+  "metadata": { "adk_type": "function_call" }
+}
+```
+
+`select` is `single` or `multiple`, and says whether the user may pick several options. It can be missing, which means `single`; `options` can be missing too, for a free-text question.
+
+To reply, send a new message with **both** the `taskId` and the `contextId` of the waiting task, and the same `actorId` as before:
+
+```json v1.0 REST
+{
+  "message": {
+    "messageId": "msg-2",
+    "role": "ROLE_USER",
+    "parts": [{ "text": "Europe" }],
+    "taskId": "run-e21fffe8d53647f4bc918bb4a8fb7d73",
+    "contextId": "ctx-demo-1"
+  },
+  "metadata": {
+    "memorylake": { "actorId": "actor-33d6b73298fb43482a765643ff92444b" }
+  }
+}
+```
+
+- **The task continues** under the same ID, and the response or stream carries the rest of it.
+- **Only the text is used.** Attached files are ignored, and `overrides` and `runtimeOptions` stay as they were in the original message. If the agent asked several questions, answer them all in this one message.
+- **`contextId` is required here.** With `taskId` alone, the reply is treated as part of a new conversation and rejected.
+- **The conversation waits for your reply.** Until you reply or [cancel the task](#cancel-a-task), any other message in the conversation is rejected.
+
+### List tasks
+
+`GET {baseUrl}/tasks` (v0.3: `{baseUrl}/v1/tasks`; JSON-RPC: `ListTasks`, v1.0 only) lists the tasks you started with this agent, most recently updated first.
+
+| Query parameter | Description |
+|---|---|
+| `contextId` | Only tasks of this conversation. |
+| `status` | Only tasks in this state, for example `TASK_STATE_COMPLETED`. REST also accepts `completed`. |
+| `statusTimestampAfter` | Only tasks whose status changed after this time (RFC 3339). |
+| `pageSize` | Tasks per page, 1 to 100. Defaults to 50. |
+| `pageToken` | The `nextPageToken` of the previous page. |
+
+```json
+{
+  "tasks": [
+    {
+      "id": "run-e21fffe8d53647f4bc918bb4a8fb7d73",
+      "contextId": "ctx-demo-1",
+      "status": { "state": "TASK_STATE_COMPLETED", "timestamp": "2026-12-01T08:00:00Z" },
+      "artifacts": [],
+      "history": []
+    }
+  ],
+  "nextPageToken": "",
+  "pageSize": 50,
+  "totalSize": 1
+}
+```
+
+`artifacts` and `history` are always empty here; [subscribe to a task](#follow-a-task) to get its answer. `nextPageToken` is empty on the last page.
+
+### Cancel a task
+
+`POST {baseUrl}/tasks/{taskId}:cancel` (v0.3: `{baseUrl}/v1/tasks/{taskId}:cancel`; JSON-RPC: `CancelTask` or `tasks/cancel`) stops a task that is running or waiting for your reply, and returns it in `TASK_STATE_CANCELED`. A task that has already finished can't be canceled: the request is rejected with `400`.
+
+### Rate a task
+
+`POST {baseUrl}/tasks/{taskId}:feedback` (JSON-RPC: `SubmitTaskFeedback`, with `taskId` in `params`) records whether a finished task was useful. It's a MemoryLake extension to A2A and is available in v1.0 only.
+
+```json
+{ "rating": "down", "comment": "The summary left out Q1 revenue." }
+```
+
+`rating` is `up` or `down`. `comment` is optional, at most 2,000 characters. The response is the task. Rating a task again replaces the previous rating, and rating a task that hasn't finished returns `409`.
 
 ### Errors
 
@@ -723,6 +850,8 @@ To get the answer of a task you didn't wait for, subscribe to it: `GET {baseUrl}
 | 403 | `ACCESS_DENIED` | You lack a permission the request needs. |
 | 404 | `NOT_FOUND` | The agent, or a project or document the request names, doesn't exist or isn't in this workspace. |
 
+A JSON-RPC method that MemoryLake doesn't support is also rejected this way, with `400`, rather than with a JSON-RPC error.
+
 **The agent rejects the request.** The agent's own rejections follow the A2A specification and reach you exactly as the agent sent them, status code and body included.
 
 - **REST**: an HTTP error status with a `google.rpc.Status` body:
@@ -731,15 +860,17 @@ To get the answer of a task you didn't wait for, subscribe to it: `GET {baseUrl}
   {"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "Session has an active run 'run-…'", "details": [...]}}
   ```
 
-  The agent answers like this when another message in the same conversation is still being processed (400 `INVALID_ARGUMENT`), when a task doesn't exist (404 `NOT_FOUND`), or when you subscribe to a task that failed or was canceled (400 `INVALID_ARGUMENT`; a completed task replays as usual).
-- **JSON-RPC**: HTTP 200 with a JSON-RPC `error` object; v0.3 methods currently return code `-32603` for all of them. A v1.0 streaming method that is rejected before it starts answers with that JSON object (`Content-Type: application/json`) instead of an event stream; a v0.3 stream carries it as an event. Occasionally a JSON-RPC request is rejected with an HTTP error status instead, so check the status first.
+  The agent answers like this when another message in the same conversation is still being processed (400 `INVALID_ARGUMENT`), when a message has no `messageId` (400 `INVALID_ARGUMENT`), when a task doesn't exist or isn't yours (404 `NOT_FOUND`), when you cancel a task that has already finished (400 `FAILED_PRECONDITION`), or when you subscribe to a task that failed or was canceled (400 `INVALID_ARGUMENT`; a completed task replays as usual).
 
-**A stream breaks off.** Once a stream has started, MemoryLake adds nothing to it: there is no error event, and the stream just ends. A complete stream always ends with a final status: `TASK_STATE_COMPLETED`, `TASK_STATE_FAILED`, `TASK_STATE_CANCELED` or `TASK_STATE_INPUT_REQUIRED` (in v0.3 JSON-RPC, the status update marked `"final": true`). `TASK_STATE_INPUT_REQUIRED` means the agent is waiting for your reply: send it as a new message with the same `taskId`, with no need to subscribe. If a stream ends without a final status, it was cut short; [subscribe to the task](#follow-a-task) to pick it up again.
+  The v0.3 streaming routes (`/v1/message:stream` and `/v1/tasks/{taskId}:subscribe`) are an exception: they currently can't pass the agent's rejection on, so expect a `500` without the reason. Use the v1.0 routes to get it.
+- **JSON-RPC**: HTTP 200 with a JSON-RPC `error` object; v0.3 methods currently return code `-32603` for all of them. The v1.0 methods return `-32600` when the conversation is busy, `-32602` for invalid parameters, `-32001` when the task doesn't exist, `-32002` when it can't be canceled, and `-32009` when the `A2A-Version: 1.0` header is missing. A v1.0 streaming method that is rejected before it starts answers with that JSON object (`Content-Type: application/json`) instead of an event stream; a v0.3 stream carries it as an event. Occasionally a JSON-RPC request is rejected with an HTTP error status instead, so check the status first.
+
+**A stream breaks off.** Once a stream has started, MemoryLake adds nothing to it: if the connection to the agent is lost, there is no error event, and the stream just ends. A complete `message:stream` always ends with a final status: `TASK_STATE_COMPLETED`, `TASK_STATE_FAILED`, `TASK_STATE_CANCELED` or `TASK_STATE_INPUT_REQUIRED` (`TASK_STATE_INPUT_REQUIRED` means the agent is [waiting for your reply](#reply-to-a-question)). If a stream ends without one of them, it was cut short. [Get the task](#follow-a-task) to see its state: if it's still running or has completed, subscribe to it to get the rest; if it was canceled, send the message again.
 
 **The agent can't answer.** If the agent is unavailable or fails, the request returns 500 with the standard error body and `error_code` `INTERNAL_ERROR`. The `message` may include a trace ID; quote it when you contact support.
 
 ### v0.3 differences
 
-- **JSON-RPC.** The result is the task itself, marked `"kind": "task"`. Stream events are marked `"kind": "status-update"` or `"artifact-update"`, and the last status update has `"final": true`. States are lowercase, for example `completed`, `failed`, `canceled`, `submitted` and `working`. Roles are `user` and `agent`. Every part carries a `kind`: `{"kind": "text", "text": ...}`, `{"kind": "data", "data": {...}}` or `{"kind": "file", "file": {...}}`.
+- **JSON-RPC.** The result is the task itself, marked `"kind": "task"`. Stream events are marked `"kind": "status-update"` or `"artifact-update"`, and the last status update has `"final": true`, except when the agent is waiting for your reply: that stream ends with state `input-required` and `"final": false`. States are lowercase, for example `completed`, `failed`, `canceled`, `submitted`, `working` and `input-required`. Roles are `user` and `agent`. Every part carries a `kind`: `{"kind": "text", "text": ...}`, `{"kind": "data", "data": {...}}` or `{"kind": "file", "file": {...}}`.
 - **REST.** States use the v1.0 spelling, except that a canceled task is `TASK_STATE_CANCELLED`. Message parts are under `content` instead of `parts`, and a data part is `{"data": {"data": {...}}}`. The task returned by `GET` has no `timestamp`.
 - **REST defaults.** If you leave out `blocking`, `message:send` returns immediately instead of waiting. If you leave out `historyLength`, `history` is left out. Set both explicitly.
