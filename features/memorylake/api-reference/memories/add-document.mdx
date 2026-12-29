@@ -24,6 +24,8 @@ For convenience, `drive_item_ids` also accepts two aliases:
 - `PERSONAL_SPACE` — every file in your own personal space.
 - `ROOT` — every file you can see across the whole Library.
 
+To import a file at one of its past versions, name it in `drive_items` with a `version` from [List File Versions](/features/memorylake/api-reference/library/list-file-versions). This works as in [Import Documents](/features/memorylake/api-reference/v3-documents/import-documents#importing-a-file-at-a-version).
+
 To add a file that is not yet in the Library, upload it first using the [Library upload flow](/features/memorylake/api-reference/library/overview#uploading-a-file-end-to-end).
 
 <Note>
@@ -43,9 +45,27 @@ Project ID.
 
 ### Request Body
 
-<ParamField body="drive_item_ids" type="array" required>
-Library item IDs to import. Accepts file and directory IDs in any combination — directories are recursively flattened to all descendant files, and unsupported item types are silently skipped. The [aliases](/features/memorylake/api-reference/library/overview#item-id-aliases) `MY_SPACE`, `TEAM_SPACE`, `PERSONAL_SPACE` and `ROOT` are also accepted.
+Give `drive_item_ids`, `drive_items`, or both. Items from both are imported together.
+
+<ParamField body="drive_item_ids" type="array">
+Library item IDs to import. Accepts file and directory IDs in any combination — directories are recursively flattened to all descendant files, and unsupported item types are silently skipped. The [aliases](/features/memorylake/api-reference/library/overview#item-id-aliases) `MY_SPACE`, `TEAM_SPACE`, `PERSONAL_SPACE` and `ROOT` are also accepted. A file named here follows the file.
 </ParamField>
+
+<ParamField body="drive_items" type="array">
+Items to import, each optionally at one version of the file.
+<Expandable title="Item">
+  <ParamField body="id" type="string" required>
+  File or folder ID, as in `drive_item_ids`. Aliases are accepted only in an entry without `version`.
+  </ParamField>
+  <ParamField body="version" type="string">
+  Import the file at this version, as [List File Versions](/features/memorylake/api-reference/library/list-file-versions) gives it, and keep the document at it. Only a file can be given a version. Omit it to import the file as it is.
+  </ParamField>
+</Expandable>
+</ParamField>
+
+A project holds one document per file, either following the file or kept at one version, and that state never changes: see [One document per file](/features/memorylake/api-reference/v3-documents/import-documents#one-document-per-file). A file the request names that the project already has comes back as `duplicate` when its document is in the state asked for, and fails with `DOCUMENT_VERSION_CONFLICT` when it is not. A file found only inside a requested folder comes back as `duplicate` in either state.
+
+The whole request is refused with `400 INVALID_ARGUMENT`, and nothing is imported, when neither field names an item, when a `drive_items` entry gives a `version` for an alias, or when the same item is asked for in two states (at two versions, or with and without a version).
 
 <RequestExample>
 ```bash cURL
@@ -87,6 +107,18 @@ print(f"imported {resp['data']['success_count']}, failed {resp['data']['failure_
 <Expandable title="Batch create result">
   <ResponseField name="success_count" type="integer">Number of files successfully imported as documents</ResponseField>
   <ResponseField name="failure_count" type="integer">Number of files that failed to import</ResponseField>
+  <ResponseField name="duplicate_count" type="integer">Number of files skipped because the project already has them</ResponseField>
+  <ResponseField name="details" type="array">
+  Per-item results, at most 100.
+  <Expandable title="Import detail">
+    <ResponseField name="result" type="string">`success`, `failed`, or `duplicate`.</ResponseField>
+    <ResponseField name="drive_item_id" type="string">Library item ID that was processed.</ResponseField>
+    <ResponseField name="version" type="string">The version this item was asked for at, as sent in `drive_items`. Absent when it was asked for without one, and for the files found inside a requested folder.</ResponseField>
+    <ResponseField name="document_id" type="string">Document ID of the file in the project. Present when `result` is `success` or `duplicate`, and when it is `failed` with `DOCUMENT_VERSION_CONFLICT`: then it is the document the project already has.</ResponseField>
+    <ResponseField name="error_code" type="string">Why the item failed. Present only when `result` is `failed`. Besides the codes listed in [Import Documents](/features/memorylake/api-reference/v3-documents/import-documents), an item asked for at a version can fail with `DRIVE_VERSION_NOT_FOUND`, `DRIVE_INVALID_VERSION`, `DRIVE_VERSION_UNSUPPORTED` or `DOCUMENT_VERSION_CONFLICT`, and a folder given a version with `INVALID_ARGUMENT`.</ResponseField>
+  </Expandable>
+  </ResponseField>
+  <ResponseField name="details_truncated" type="boolean">When `true`, `details` was cut short at 100 items.</ResponseField>
 </Expandable>
 </ResponseField>
 
