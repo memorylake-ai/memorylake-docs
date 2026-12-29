@@ -534,7 +534,9 @@ Lets you resolve a conflict between an agent's facts. Resolving can forget facts
 
 Lets you initiate and participate in Agent-to-Agent (A2A) protocol operations within a workspace.
 
-**Without it:** A2A requests to this workspace return 403.
+**Also needed:** starting a conversation over A2A requires `workspace_agent:fact_add` and `workspace_agent:fact_search` on the agent as well. See [A2A Integration](/features/memorylake/api-reference/a2a/overview).
+
+**Without it:** A2A requests to this agent return 403.
 
 **Identifier:** `workspace_agent:a2a`
 

@@ -3,13 +3,18 @@ title: "A2A 集成"
 description: "使用标准 A2A 协议与 MemoryLake Agent 通信"
 ---
 
-MemoryLake 实现了 Google 的 [A2A（Agent 对 Agent）协议](https://a2a-protocol.org/)。如果您已熟悉 A2A，可以使用任何兼容 A2A 的客户端与 MemoryLake Agent 交互。
+MemoryLake 实现了 [A2A（Agent 对 Agent）协议](https://a2a-protocol.org/)，这是由 Linux 基金会托管的开放标准。如果您已熟悉 A2A，可以使用任何兼容 A2A 的客户端与 MemoryLake Agent 交互。
 
 有关标准请求和响应 schema，请参阅 [A2A 规范](https://a2a-protocol.org/latest/specification/)。官方 SDK 可在 [github.com/a2aproject](https://github.com/a2aproject) 获取。
 
 <Note>
-**所需权限：** `workspace_agent:a2a`
+**所需权限：** `workspace_agent:a2a`。开始新会话时，还需要对该 Agent 有 `workspace_agent:fact_add` 和 `workspace_agent:fact_search`，因为 Agent 会在会话中读写它自己的记忆。你指定的 [Actor](#记忆与身份) 和项目另有各自的权限要求。
 </Note>
+
+## 开始之前
+
+- **把 Agent 绑定到 URL 中的工作空间**，见[绑定 Agent 到工作空间](/zh/features/memorylake/api-reference/agents/bind-agent)。没有绑定时，请求返回 `404 NOT_FOUND`。
+- **使用由 MemoryLake 托管运行时的 Agent**，即 `agent_type` 为 `INTERNAL`（默认值）。`EXTERNAL` Agent 不支持 A2A，请求返回 `400 AGENT_OPERATION_NOT_SUPPORTED`。
 
 ## Base URL
 
@@ -1112,6 +1117,7 @@ data: {"statusUpdate": {"taskId": "run-e21f…7d73", "contextId": "ctx-demo-1", 
 | 状态码 | `error_code` | 场景 |
 |---|---|---|
 | 400 | `INVALID_ARGUMENT` | 请求不合法。 |
+| 400 | `AGENT_OPERATION_NOT_SUPPORTED` | Agent 是 `EXTERNAL` 类型。 |
 | 402 | `QUOTA_EXCEEDED` | 配额已用完。 |
 | 403 | `ACCESS_DENIED` | 缺少请求所需的权限。 |
 | 404 | `NOT_FOUND` | Agent，或请求里指定的项目、文档不存在，或不在这个工作空间里。 |
@@ -1128,10 +1134,10 @@ MemoryLake 不支持的 JSON-RPC 方法也这样拒绝，返回 `400`，而不�
 
   同一会话里还有消息正在处理（400 `INVALID_ARGUMENT`）、消息没有 `messageId`（400 `INVALID_ARGUMENT`）、任务不存在或不是你发起的（404 `NOT_FOUND`）、取消一个已经结束的任务（400 `FAILED_PRECONDITION`）、订阅一个已失败或已取消的任务（400 `INVALID_ARGUMENT`；已完成的任务照常回放）时，Agent 都这样返回。
 
-  v0.3 的流式路由（`/v1/message:stream` 和 `/v1/tasks/{taskId}:subscribe`）是例外：目前它们无法转达 Agent 的拒绝，你会收到不带原因的 `500`。要拿到原因，请使用 v1.0 路由。
+  v0.3 的流式路由（`/v1/message:stream` 和 `/v1/tasks/{taskId}:subscribe`）是例外：目前它们无法转达 Agent 的拒绝，你会收到 `200` 和一个没有任何事件就结束的流。要拿到状态码和原因，请使用 v1.0 路由。
 - **JSON-RPC**：HTTP 200，响应体是 JSON-RPC `error` 对象，目前 v0.3 方法一律返回错误码 `-32603`。v1.0 方法在会话正忙时返回 `-32600`，参数无效时返回 `-32602`，任务不存在时返回 `-32001`，任务不能取消时返回 `-32002`，缺少 `A2A-Version: 1.0` 请求头时返回 `-32009`。v1.0 的流式方法如果在开始前就被拒绝，返回的是这个 JSON 对象（`Content-Type: application/json`），而不是事件流；v0.3 的流把它作为一个事件发出。少数情况下 JSON-RPC 请求也会以 HTTP 错误状态码被拒绝，所以请先检查状态码。
 
-**流中途断开。** 流开始之后，MemoryLake 不会往里添加任何内容：与 Agent 的连接中断时没有错误事件，流只是结束。完整的 `message:stream` 总是以最终状态结束：`TASK_STATE_COMPLETED`、`TASK_STATE_FAILED`、`TASK_STATE_CANCELED` 或 `TASK_STATE_INPUT_REQUIRED`（`TASK_STATE_INPUT_REQUIRED` 表示 Agent 在[等你回复](#回复-agent-的提问)）。如果流结束时没有收到其中任何一个状态，说明它被截断了。请[查询任务](#跟踪任务)的状态：仍在执行或已完成时，订阅它即可拿到其余内容；已被取消时，请重新发送消息。
+**流中途断开。** 流开始之后，MemoryLake 不会往里添加任何内容：与 Agent 的连接中断时没有错误事件，流只是结束。完整的 `message:stream` 总是以最终状态结束：`TASK_STATE_COMPLETED`、`TASK_STATE_FAILED`、`TASK_STATE_CANCELED` 或 `TASK_STATE_INPUT_REQUIRED`（`TASK_STATE_INPUT_REQUIRED` 表示 Agent 在[等你回复](#回复-agent-的提问)）。如果流结束时没有收到其中任何一个状态，说明它被截断了；例外是 v0.3 REST 的流一个事件都没有就结束，这表示请求被拒绝，见上文。请[查询任务](#跟踪任务)的状态：仍在执行或已完成时，订阅它即可拿到其余内容；已被取消时，请重新发送消息。
 
 **Agent 无法回答。** Agent 不可用或出错时，请求返回 500，响应体是标准错误响应体，`error_code` 为 `INTERNAL_ERROR`。`message` 里可能带有 trace ID，联系支持时请提供它。
 

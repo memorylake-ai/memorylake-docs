@@ -3,13 +3,18 @@ title: "A2A Integration"
 description: "Use the standard A2A protocol to communicate with MemoryLake agents"
 ---
 
-MemoryLake implements the [A2A (Agent-to-Agent) protocol](https://a2a-protocol.org/) by Google. If you are already familiar with A2A, you can use any A2A-compatible client to interact with MemoryLake agents.
+MemoryLake implements the [A2A (Agent-to-Agent) protocol](https://a2a-protocol.org/), an open standard hosted by the Linux Foundation. If you are already familiar with A2A, you can use any A2A-compatible client to interact with MemoryLake agents.
 
 Refer to the [A2A specification](https://a2a-protocol.org/latest/specification/) for the standard request and response schemas. Official SDKs are available at [github.com/a2aproject](https://github.com/a2aproject).
 
 <Note>
-**Permission required:** `workspace_agent:a2a`
+**Permission required:** `workspace_agent:a2a`. Starting a conversation also requires `workspace_agent:fact_add` and `workspace_agent:fact_search` on the agent, because the agent reads and writes its own memories during the conversation. The [actor](#memory-and-identity) and the projects you name have their own permissions.
 </Note>
+
+## Before you start
+
+- **Bind the agent to the workspace** in the URL with [Bind Agent to Workspace](/features/memorylake/api-reference/agents/bind-agent). If it isn't bound there, requests return `404 NOT_FOUND`.
+- **Use an agent whose runtime MemoryLake hosts**, with `agent_type` set to `INTERNAL`, the default. An `EXTERNAL` agent doesn't support A2A, and requests to it return `400 AGENT_OPERATION_NOT_SUPPORTED`.
 
 ## Base URL
 
@@ -1112,6 +1117,7 @@ data: {"statusUpdate": {"taskId": "run-e21f…7d73", "contextId": "ctx-demo-1", 
 | Status | `error_code` | When |
 |---|---|---|
 | 400 | `INVALID_ARGUMENT` | The request is invalid. |
+| 400 | `AGENT_OPERATION_NOT_SUPPORTED` | The agent is `EXTERNAL`. |
 | 402 | `QUOTA_EXCEEDED` | Your quota is used up. |
 | 403 | `ACCESS_DENIED` | You lack a permission the request needs. |
 | 404 | `NOT_FOUND` | The agent, or a project or document the request names, doesn't exist or isn't in this workspace. |
@@ -1128,10 +1134,10 @@ A JSON-RPC method that MemoryLake doesn't support is also rejected this way, wit
 
   The agent answers like this when another message in the same conversation is still being processed (400 `INVALID_ARGUMENT`), when a message has no `messageId` (400 `INVALID_ARGUMENT`), when a task doesn't exist or isn't yours (404 `NOT_FOUND`), when you cancel a task that has already finished (400 `FAILED_PRECONDITION`), or when you subscribe to a task that failed or was canceled (400 `INVALID_ARGUMENT`; a completed task replays as usual).
 
-  The v0.3 streaming routes (`/v1/message:stream` and `/v1/tasks/{taskId}:subscribe`) are an exception: they currently can't pass the agent's rejection on, so expect a `500` without the reason. Use the v1.0 routes to get it.
+  The v0.3 streaming routes (`/v1/message:stream` and `/v1/tasks/{taskId}:subscribe`) are an exception: they currently can't pass the agent's rejection on. You get a `200` and a stream that ends without a single event. Use the v1.0 routes to get the status code and the reason.
 - **JSON-RPC**: HTTP 200 with a JSON-RPC `error` object; v0.3 methods currently return code `-32603` for all of them. The v1.0 methods return `-32600` when the conversation is busy, `-32602` for invalid parameters, `-32001` when the task doesn't exist, `-32002` when it can't be canceled, and `-32009` when the `A2A-Version: 1.0` header is missing. A v1.0 streaming method that is rejected before it starts answers with that JSON object (`Content-Type: application/json`) instead of an event stream; a v0.3 stream carries it as an event. Occasionally a JSON-RPC request is rejected with an HTTP error status instead, so check the status first.
 
-**A stream breaks off.** Once a stream has started, MemoryLake adds nothing to it: if the connection to the agent is lost, there is no error event, and the stream just ends. A complete `message:stream` always ends with a final status: `TASK_STATE_COMPLETED`, `TASK_STATE_FAILED`, `TASK_STATE_CANCELED` or `TASK_STATE_INPUT_REQUIRED` (`TASK_STATE_INPUT_REQUIRED` means the agent is [waiting for your reply](#reply-to-a-question)). If a stream ends without one of them, it was cut short. [Get the task](#follow-a-task) to see its state: if it's still running or has completed, subscribe to it to get the rest; if it was canceled, send the message again.
+**A stream breaks off.** Once a stream has started, MemoryLake adds nothing to it: if the connection to the agent is lost, there is no error event, and the stream just ends. A complete `message:stream` always ends with a final status: `TASK_STATE_COMPLETED`, `TASK_STATE_FAILED`, `TASK_STATE_CANCELED` or `TASK_STATE_INPUT_REQUIRED` (`TASK_STATE_INPUT_REQUIRED` means the agent is [waiting for your reply](#reply-to-a-question)). If a stream ends without one of them, it was cut short, unless it's a v0.3 REST stream without a single event: that request was rejected, as described above. [Get the task](#follow-a-task) to see its state: if it's still running or has completed, subscribe to it to get the rest; if it was canceled, send the message again.
 
 **The agent can't answer.** If the agent is unavailable or fails, the request returns 500 with the standard error body and `error_code` `INTERNAL_ERROR`. The `message` may include a trace ID; quote it when you contact support.
 
