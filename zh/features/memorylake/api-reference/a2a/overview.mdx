@@ -142,7 +142,7 @@ Agent 可以检索（文档和记忆）但不会写入的其他项目。用于�
   </ParamField>
 
   <ParamField body="capabilitiesOverride" type="object">
-  为这一条消息额外开启的能力，键是能力名，值是该能力的配置。可用 `web_search`、`web_fetch`、`pii`、`vega`、`citations`。各能力的作用，以及它与 Agent 自身配置的关系，见[按消息开启能力](#按消息开启能力)。
+  为这一条消息额外开启的能力，键是能力名，值是该能力的配置。可用 `web_search`、`web_fetch`、`hitl`、`pii`、`vega`、`citations`。各能力的作用，以及它与 Agent 自身配置的关系，见[按消息开启能力](#按消息开启能力)。
   </ParamField>
 </Expandable>
 </ParamField>
@@ -174,6 +174,7 @@ Agent 可以检索（文档和记忆）但不会写入的其他项目。用于�
 |---|---|---|
 | `web_search` | 联网搜索。加上 `open_datasets` 后，还会检索 MemoryLake 精选的 Open Data 数据集。 | `open_datasets`（可选）：数据集标识符数组，可用值见[列出 Open Data 数据集](/zh/features/memorylake/api-reference/a2a/list-open-data-collections)。只需联网搜索时传 `{}`。 |
 | `web_fetch` | 按 URL 读取网页正文，例如用户发来一个链接请 Agent 总结。 | 无，传 `{}`。 |
+| `hitl` | 让 Agent 可以向你提问，等你回答后再继续（人在回路，human in the loop）。见[回复 Agent 的提问](#回复-agent-的提问)。 | 无，传 `{}`。 |
 | `pii` | 在消息发给模型之前遮盖个人信息：邮箱、中国大陆手机号与身份证号、银行卡号、IP 地址等会被替换成 `[EMAIL_REDACTED]` 这样的占位符。模型看到的是占位符而不是原值，所以回答里也只有占位符；会话记录保留原文。**并非所有内容都会遮盖：** 消息带有图片时，其中的文字不会遮盖；Agent 检索到的记忆也不会遮盖。 | 无，传 `{}`。 |
 | `vega` | 生成图表：Agent 可以把数据画成柱状图、折线图、饼图、散点图等图表。 | 无，传 `{}`。 |
 | `citations` | 标注来源：响应会给出回答依据的来源。见[引用来源](#引用来源)。 | 无，传 `{}`。 |
@@ -181,7 +182,7 @@ Agent 可以检索（文档和记忆）但不会写入的其他项目。用于�
 使用时请注意：
 
 - **只对这一条消息生效。** 同一会话的下一条消息不带这个覆盖，就不会开启。
-- **Agent 默认没有这些能力。** 不传覆盖时，只有 Agent 自身配置了联网搜索或读取网页，它才会使用（见[创建 Agent](/zh/features/memorylake/api-reference/agents/create-agent) 的 `capabilities`）。`pii`、`vega` 和 `citations` 只能在这里开启。`vega` 要和 `citations` 一起开启：图表[以引用的形式返回](#图表)，只开 `vega` 收不到图表。
+- **Agent 默认没有这些能力。** 不传覆盖时，只有 Agent 自身配置了联网搜索或读取网页，它才会使用（见[创建 Agent](/zh/features/memorylake/api-reference/agents/create-agent) 的 `capabilities`）。`hitl`、`pii`、`vega` 和 `citations` 只能在这里开启。`vega` 要和 `citations` 一起开启：图表[以引用的形式返回](#图表)，只开 `vega` 收不到图表。
 - **传入的配置会替换 Agent 自身的配置。** 请给出该能力完整的配置，不要指望从 Agent 那里继承字段。例如 Agent 的 `web_search` 配置了 `open_datasets`，而这次只传 `"web_search": {}`，这条消息就不会检索任何 Open Data 数据集。
 - **只能开启，不能关闭。** 不传某个能力，即沿用 Agent 自身的配置；也不能靠传 `null` 或 `{"enabled": false}` 来关闭 Agent 已有的能力。需要不带某个能力运行时，请使用没有配置该能力的 Agent。
 
@@ -714,6 +715,103 @@ data: {"statusUpdate": {"taskId": "run-7828…6073", "contextId": "ctx-demo-1", 
 
 **断开流会取消任务。** 在收到最终状态之前断开 `message:stream`，任务就会被取消，而已取消的任务无法订阅。如果任务不能因为连接中断而停止，请改为传 `returnImmediately: true`（v0.3：`blocking: false`）后再[订阅](#跟踪任务)：断开订阅不影响任务，之后可以重新订阅。
 
+### 响应结构
+
+下面是上述响应对应的类型定义，以 v1.0 的返回为准。走 JSON-RPC 时，同样的对象放在 `result` 下。标有 `?` 的字段可能不出现；响应里也可能带有这里没有列出的字段，认不出的忽略即可。
+
+```ts
+// message:send 的响应
+interface SendMessageResponse {
+  task: Task;
+}
+
+// message:stream 和 tasks/{taskId}:subscribe 的每个事件，
+// 三个字段恰好出现一个
+interface StreamEvent {
+  task?: Task;
+  statusUpdate?: TaskStatusUpdateEvent;
+  artifactUpdate?: TaskArtifactUpdateEvent;
+}
+
+interface Task {
+  id: string;               // run- 加 32 位十六进制字符
+  contextId: string;        // 所属会话
+  status: TaskStatus;
+  artifacts?: Artifact[];   // 最多一个，名为 result
+  history?: Message[];
+}
+
+interface TaskStatus {
+  state: TaskState;
+  message?: Message;        // 流里是进展，任务失败时是错误说明
+  timestamp?: string;       // 只在 GET tasks/{taskId} 和 GET tasks 中返回
+}
+
+interface TaskStatusUpdateEvent {
+  taskId: string;
+  contextId: string;
+  status: TaskStatus;
+}
+
+interface TaskArtifactUpdateEvent {
+  taskId: string;
+  contextId: string;
+  artifact: Artifact;
+  lastChunk: boolean;       // 总是 true：回答一次性给出
+}
+
+interface Artifact {
+  artifactId: string;
+  name: string;             // result
+  parts: Part[];
+  metadata?: object;
+}
+
+interface Message {
+  messageId: string;
+  taskId: string;
+  contextId: string;
+  role: "ROLE_USER" | "ROLE_AGENT";
+  parts: Part[];
+}
+
+// text、data、url、raw 恰好出现一个
+interface Part {
+  text?: string;
+  data?: object;
+  url?: string;             // 文件链接
+  raw?: string;             // 文件内容，base64 编码
+  filename?: string;        // 仅文件
+  mediaType?: string;       // 仅文件
+  metadata?: {
+    adk_type?: "function_call" | "function_response" | "annotation";
+    adk_thought?: boolean;  // 思考内容为 true
+  };
+}
+```
+
+`GET {baseUrl}/tasks/{taskId}` 和 `:cancel` 直接返回 `Task` 本身，外面没有 `task` 这一层。
+
+任务处于以下状态之一：
+
+| `state` | v0.3 JSON-RPC | 含义 | 该做什么 |
+|---|---|---|---|
+| `TASK_STATE_SUBMITTED` | `submitted` | 已创建，尚未开始。 | 等待。 |
+| `TASK_STATE_WORKING` | `working` | Agent 正在执行。 | 等待。 |
+| `TASK_STATE_INPUT_REQUIRED` | `input-required` | Agent 提出了问题。 | [回复](#回复-agent-的提问)，或[取消任务](#取消任务)。 |
+| `TASK_STATE_COMPLETED` | `completed` | 已完成。 | 读取名为 `result` 的 artifact。 |
+| `TASK_STATE_FAILED` | `failed` | 执行失败。 | 读取 `status.message`。 |
+| `TASK_STATE_CANCELED` | `canceled` | 已取消。 | 仍需要回答时，重新发送消息。 |
+
+要判断一个 `data` part 装的是什么，请依次检查：
+
+| 识别方式 | 内容 | 出现位置 |
+|---|---|---|
+| `metadata.adk_type` 为 `function_call` 或 `function_response` | [工具调用](#工具调用)，包括[向你提出的问题](#回复-agent-的提问) | 流、`history` |
+| `metadata.adk_type` 为 `annotation` | [引用来源](#引用来源) | 流、`history` |
+| `data.kind` 为 `attachments` 或 `recommended_questions` | 文件和推荐追问，见[回答内容](#回答内容) | 名为 `result` 的 artifact |
+| `data` 里有 `citation_graph` 字段 | [引用图](#引用图) | 名为 `result` 的 artifact |
+
 ### 回答内容
 
 名为 `result` 的 artifact 以一组 part 承载回答：
@@ -834,7 +932,38 @@ Agent 的工具调用以 `data` part 的形式出现，用 `metadata.adk_type` �
 
 ### 回复 Agent 的提问
 
-配置了提问能力的 Agent 可以停下来，等你做出决定。这时任务变为 `TASK_STATE_INPUT_REQUIRED`：`message:stream` 以这个状态结束，等待中的 `message:send` 也会带着它返回，此时还没有 `result` artifact。状态本身不带消息；问题在它之前的[工具调用](#工具调用)里，名为 `ask_user_question`，流和 `history` 里都有：
+开启 `hitl` 能力（人在回路，human in the loop）后，Agent 可以在任务中途停下来请你做决定，等你回答后再继续。整个过程是同一个任务上的两条消息：发起任务的消息，和你的回复。
+
+#### 允许 Agent 提问
+
+在发起任务的消息里开启 `hitl`：
+
+```json v1.0 REST
+{
+  "message": {
+    "messageId": "msg-1",
+    "role": "ROLE_USER",
+    "parts": [{ "text": "Write the quarterly market report." }],
+    "contextId": "ctx-demo-1"
+  },
+  "metadata": {
+    "memorylake": {
+      "actorId": "actor-33d6b73298fb43482a765643ff92444b",
+      "overrides": {
+        "capabilitiesOverride": { "hitl": {} }
+      }
+    }
+  }
+}
+```
+
+- **只对这个任务生效**，也不能写在 Agent 自身的 `capabilities` 里。回复时不用再传，但下一个任务需要重新开启。
+- **是否提问由 Agent 决定。** 它可能直接给出回答。要让它在特定情况下提问，请在 Agent 的 `system_prompt` 或 `overrides.systemPromptOverride` 里写明，例如“写报告之前，先问清楚要覆盖哪个地区”。
+- **客户端能够作答时才开启。** 没有人回答的问题会让整个会话一直等待。
+
+#### 读取问题
+
+Agent 提问时，任务变为 `TASK_STATE_INPUT_REQUIRED`：`message:stream` 以这个状态结束，等待中的 `message:send` 也会带着它返回，此时还没有 `result` artifact。状态本身不带消息；问题在它之前的[工具调用](#工具调用)里，名为 `ask_user_question`，流和 `history` 里都有：
 
 ```json
 {
@@ -858,6 +987,10 @@ Agent 的工具调用以 `data` part 的形式出现，用 `metadata.adk_type` �
 
 `select` 为 `single` 或 `multiple`，表示用户能否选择多个选项；没有这个字段时即为 `single`。`options` 也可能没有，表示这个问题由用户自由填写。
 
+使用 `message:send` 时，问题只出现在 `history` 里，所以不要把 `historyLength` 设为 `0`。使用 v0.3 REST 时，请同时设置 `blocking: true` 和 `historyLength`，否则响应里没有问题。
+
+#### 发送回复
+
 回复时，发送一条新消息，**同时**带上等待中任务的 `taskId` 和 `contextId`，`actorId` 与之前相同：
 
 ```json v1.0 REST
@@ -875,10 +1008,33 @@ Agent 的工具调用以 `data` part 的形式出现，用 `metadata.adk_type` �
 }
 ```
 
-- **任务继续执行**，ID 不变，响应或流里是任务的其余部分。
 - **只使用文字。** 附带的文件会被忽略，`overrides` 和 `runtimeOptions` 沿用原来那条消息的设置。Agent 一次问了多个问题时，请在这一条消息里全部回答。
 - **这里必须传 `contextId`。** 只传 `taskId` 时，回复会被当作新会话的消息而遭到拒绝。
-- **会话会一直等你回复。** 在你回复或[取消任务](#取消任务)之前，这个会话里的其他消息都会被拒绝。
+- **会话会一直等你回复。** 在你回复或[取消任务](#取消任务)之前，这个会话里的其他消息都会被拒绝。取消之后，就不能再回答这个问题了。
+- **由程序自动回复时，请先查询任务。** 流报告 `TASK_STATE_INPUT_REQUIRED` 时，任务可能还要片刻才能接收回复；回复得太早会被拒绝，错误为 `Session has an active run`。请先[查询任务](#跟踪任务)，状态为 `TASK_STATE_INPUT_REQUIRED` 后再回复。
+
+#### 读取任务的其余部分
+
+任务继续执行，ID 不变，响应或流里是任务的其余部分：
+
+```text
+data: {"task": {"id": "run-e21f…7d73", "contextId": "ctx-demo-1", "status": {"state": "TASK_STATE_WORKING"}, "history": [{"messageId": "msg-2", "role": "ROLE_USER", "parts": [{"text": "Europe"}], …}]}}
+
+data: {"statusUpdate": {…, "status": {"state": "TASK_STATE_WORKING", "message": {"messageId": "run-e21f…7d73-47-call", "role": "ROLE_AGENT", "parts": [{"data": {"id": "call_1", "name": "", "args": {}}, "metadata": {"adk_type": "function_call"}}], …}}}}
+
+data: {"statusUpdate": {…, "status": {"state": "TASK_STATE_WORKING", "message": {"messageId": "run-e21f…7d73-47-response", "role": "ROLE_AGENT", "parts": [{"data": {"id": "call_1", "name": "ask_user_question", "response": "Europe"}, "metadata": {"adk_type": "function_response"}}], …}}}}
+
+data: {"statusUpdate": {…, "status": {"state": "TASK_STATE_WORKING", "message": {"messageId": "run-e21f…7d73-50", "role": "ROLE_AGENT", "parts": [{"text": "The report covers Europe."}], …}}}}
+
+data: {"artifactUpdate": {"taskId": "run-e21f…7d73", "contextId": "ctx-demo-1", "artifact": {"artifactId": "result-run-e21f…7d73", "name": "result", "parts": [{"text": "The report covers Europe."}], "metadata": {}}, "lastChunk": true}}
+
+data: {"statusUpdate": {"taskId": "run-e21f…7d73", "contextId": "ctx-demo-1", "status": {"state": "TASK_STATE_COMPLETED"}}}
+```
+
+- **你的回答会作为工具结果返回**：一个 `function_response`，`id` 与问题一致，`response` 是你回复的文字。
+- **在它之前有一个空的调用**：一个 `function_call`，`id` 相同，`name` 和 `args` 都为空。它不是新的问题，跳过即可。真正的问题，`name` 一定是 `ask_user_question`，`args` 里一定有 `questions` 列表。
+- **`history` 从你的回复开始。** `message:send` 的响应里只有你的回复和之后的内容，不包含最初的消息和问题。
+- **Agent 可能再次提问。** 任务再次变为 `TASK_STATE_INPUT_REQUIRED` 时，用同样的方式回复。
 
 ### 列出任务
 
