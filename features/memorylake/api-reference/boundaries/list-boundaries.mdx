@@ -54,7 +54,8 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/api/v3/boundaries?work
     <ResponseField name="custom_id" type="string">Your own identifier for the boundary, if you set one</ResponseField>
     <ResponseField name="workspace_id" type="string">Workspace the boundary belongs to</ResponseField>
     <ResponseField name="name" type="string">Boundary name</ResponseField>
-    <ResponseField name="project_ids" type="string[]">Projects in scope. Absent when the scope is not narrowed to particular projects.</ResponseField>
+    <ResponseField name="project_ids" type="string[]">Read-write projects: memories are searched in these and written to them. Absent when there are none.</ResponseField>
+    <ResponseField name="read_only_project_ids" type="string[]">Read-only projects: memories are searched in these but never written to them. Absent when there are none.</ResponseField>
     <ResponseField name="human_actor_id" type="string">Actor in scope. Absent when none is set.</ResponseField>
     <ResponseField name="agent_id" type="string">Agent whose memories are in scope. Absent when none is set.</ResponseField>
     <ResponseField name="created_at" type="string">Creation timestamp</ResponseField>
@@ -77,6 +78,7 @@ curl -X GET 'https://app.memorylake.ai/openapi/memorylake/api/v3/boundaries?work
         "workspace_id": "ws-8001856949ad4f6a5b6226f415ffa877",
         "name": "Alice Chen - Support Assistant",
         "project_ids": ["proj-b93e8d95a8705bcc4ec42a65ba4cc7f8"],
+        "read_only_project_ids": ["proj-3f1c9a7e5b2d4086a1c3e5f7b9d2a4c6"],
         "human_actor_id": "actor-8d093c0578ffeb19f8fa10ea28ee9362",
         "agent_id": "agent-f8bf71ab17ed8eccad8c0e8ae708273f",
         "created_at": "2026-09-14T03:22:10Z",

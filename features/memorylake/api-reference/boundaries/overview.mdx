@@ -17,13 +17,20 @@ You can create boundaries in the console, or manage them with the endpoints belo
 | Field | Meaning |
 |-------|---------|
 | `workspace_id` | The workspace the boundary belongs to. Set at creation and cannot be changed. |
-| `project_ids` | Projects in scope. Omitted or empty means the scope is not narrowed to particular projects. |
+| `project_ids` | Read-write projects: memories are searched in these and written to them. |
+| `read_only_project_ids` | Read-only projects: memories are searched in these but never written to them. |
 | `human_actor_id` | The [actor](/features/memorylake/api-reference/actors/overview) — the person — in scope. Optional. |
 | `agent_id` | The [agent](/features/memorylake/api-reference/agents/overview) whose memories are in scope. Optional. |
 | `name` | Display name |
 | `custom_id` | Your own identifier, for looking the boundary up with `by_custom_id=true`. Set at creation and cannot be changed. |
 
 Every project, actor and agent a boundary names must belong to its workspace: projects must be in the workspace, and the actor and agent must be bound to it and not deleted.
+
+A project can be in only one of `project_ids` and `read_only_project_ids`: a request that would put it in both is refused with `400`. When neither list names a project, the scope is not narrowed to particular projects.
+
+<Note>
+Memory Router and MCP don't read `read_only_project_ids` yet. Until they do, they ignore a boundary's read-only projects and use only its `project_ids`. The console doesn't show or edit read-only projects yet either: set them with the endpoints below.
+</Note>
 
 ## Permissions
 
@@ -33,7 +40,7 @@ Creating or updating a boundary also needs search permission on everything the r
 
 | The request names | Permission needed on it |
 |-------------------|-------------------------|
-| A project in `project_ids` | `project:mem_search` and `project:doc_search` |
+| A project in `project_ids` or `read_only_project_ids` | `project:mem_search` and `project:doc_search` |
 | `human_actor_id` | `workspace_actor:fact_search` |
 | `agent_id` | `workspace_agent:fact_search` |
 
