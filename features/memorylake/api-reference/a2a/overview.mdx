@@ -142,7 +142,7 @@ Changes the agent's configuration for this message only. Anything you leave out 
   </ParamField>
 
   <ParamField body="capabilitiesOverride" type="object">
-  Extra capabilities for this message, keyed by capability name with each capability's configuration as the value: `web_search`, `web_fetch`, `pii`, `vega` and `citations`. See [Turn on capabilities per message](#turn-on-capabilities-per-message) for what each one does and how the override combines with the agent's own configuration.
+  Extra capabilities for this message, keyed by capability name with each capability's configuration as the value: `web_search`, `web_fetch`, `hitl`, `pii`, `vega` and `citations`. See [Turn on capabilities per message](#turn-on-capabilities-per-message) for what each one does and how the override combines with the agent's own configuration.
   </ParamField>
 </Expandable>
 </ParamField>
@@ -174,6 +174,7 @@ Run options for this message.
 |---|---|---|
 | `web_search` | Searches the web. With `open_datasets`, it also searches MemoryLake's curated Open Data collections. | `open_datasets` (optional): array of collection identifiers from [List Open Data Collections](/features/memorylake/api-reference/a2a/list-open-data-collections). Pass `{}` for web search alone. |
 | `web_fetch` | Reads a web page by URL, for example when the user shares a link and asks for a summary. | None. Pass `{}`. |
+| `hitl` | Lets the agent ask you a question and wait for your answer before it continues (human in the loop). See [Reply to a question](#reply-to-a-question). | None. Pass `{}`. |
 | `pii` | Masks personal information before messages reach the model. Email addresses, mainland China mobile and ID card numbers, bank card numbers, IP addresses and similar values become placeholders such as `[EMAIL_REDACTED]`. The model sees the placeholders instead of the original values, so its answer contains only the placeholders. The conversation record keeps the original text. **Not everything is masked:** in a message that carries an image, the text isn't masked, and neither are memories the agent recalls. | None. Pass `{}`. |
 | `vega` | Draws charts: the agent can turn data into bar, line, pie, scatter and other charts. | None. Pass `{}`. |
 | `citations` | Cites sources: the response names the sources behind the answer. See [Citations](#citations). | None. Pass `{}`. |
@@ -181,7 +182,7 @@ Run options for this message.
 Keep in mind:
 
 - **It applies to this message only.** The next message in the same conversation doesn't get the capability unless it carries the override too.
-- **Agents don't have these capabilities by default.** Without the override, an agent searches the web or reads pages only if its own configuration turns that on (see `capabilities` in [Create Agent](/features/memorylake/api-reference/agents/create-agent)). `pii`, `vega` and `citations` can only be turned on here. Turn on `vega` together with `citations`: charts are [returned as citations](#charts), so with `vega` alone you don't receive them.
+- **Agents don't have these capabilities by default.** Without the override, an agent searches the web or reads pages only if its own configuration turns that on (see `capabilities` in [Create Agent](/features/memorylake/api-reference/agents/create-agent)). `hitl`, `pii`, `vega` and `citations` can only be turned on here. Turn on `vega` together with `citations`: charts are [returned as citations](#charts), so with `vega` alone you don't receive them.
 - **What you pass replaces the agent's own configuration.** Send the complete configuration you want for a capability, and don't count on fields carrying over from the agent. For example, if the agent's `web_search` sets `open_datasets` and you pass `"web_search": {}`, this message searches no Open Data collections.
 - **You can turn capabilities on, not off.** Leaving a capability out keeps the agent's own setting, and neither `null` nor `{"enabled": false}` is a way to turn off a capability the agent has. To run without a capability, use an agent that doesn't have it.
 
@@ -714,6 +715,103 @@ IDs are shortened with `…` and repeated fields are elided for readability.
 
 **Closing the stream cancels the task.** If you disconnect from `message:stream` before the final status, the task is canceled, and you can't subscribe to a canceled task. For a task that has to survive a lost connection, send with `returnImmediately: true` (v0.3: `blocking: false`) and [subscribe](#follow-a-task) instead: closing a subscription doesn't affect the task, and you can subscribe again.
 
+### Response schema
+
+These are the types behind the responses above, as v1.0 returns them. Over JSON-RPC, the same objects are under `result`. A field marked `?` can be missing, and responses can carry fields that aren't listed here, so ignore the ones you don't recognize.
+
+```ts
+// Response of message:send
+interface SendMessageResponse {
+  task: Task;
+}
+
+// Each event of message:stream and tasks/{taskId}:subscribe.
+// Exactly one field is set.
+interface StreamEvent {
+  task?: Task;
+  statusUpdate?: TaskStatusUpdateEvent;
+  artifactUpdate?: TaskArtifactUpdateEvent;
+}
+
+interface Task {
+  id: string;               // run- followed by 32 hex characters
+  contextId: string;        // The conversation
+  status: TaskStatus;
+  artifacts?: Artifact[];   // At most one, named result
+  history?: Message[];
+}
+
+interface TaskStatus {
+  state: TaskState;
+  message?: Message;        // Progress in a stream, or the error of a failed task
+  timestamp?: string;       // Only from GET tasks/{taskId} and GET tasks
+}
+
+interface TaskStatusUpdateEvent {
+  taskId: string;
+  contextId: string;
+  status: TaskStatus;
+}
+
+interface TaskArtifactUpdateEvent {
+  taskId: string;
+  contextId: string;
+  artifact: Artifact;
+  lastChunk: boolean;       // Always true: the answer comes in one piece
+}
+
+interface Artifact {
+  artifactId: string;
+  name: string;             // result
+  parts: Part[];
+  metadata?: object;
+}
+
+interface Message {
+  messageId: string;
+  taskId: string;
+  contextId: string;
+  role: "ROLE_USER" | "ROLE_AGENT";
+  parts: Part[];
+}
+
+// Holds exactly one of text, data, url and raw
+interface Part {
+  text?: string;
+  data?: object;
+  url?: string;             // A file, by link
+  raw?: string;             // A file, base64-encoded
+  filename?: string;        // Files only
+  mediaType?: string;       // Files only
+  metadata?: {
+    adk_type?: "function_call" | "function_response" | "annotation";
+    adk_thought?: boolean;  // true on thinking text
+  };
+}
+```
+
+`GET {baseUrl}/tasks/{taskId}` and `:cancel` return the `Task` itself, without the `task` wrapper.
+
+A task is in one of these states:
+
+| `state` | v0.3 JSON-RPC | Meaning | What to do |
+|---|---|---|---|
+| `TASK_STATE_SUBMITTED` | `submitted` | Created, not started yet. | Wait. |
+| `TASK_STATE_WORKING` | `working` | The agent is running. | Wait. |
+| `TASK_STATE_INPUT_REQUIRED` | `input-required` | The agent asked a question. | [Reply](#reply-to-a-question), or [cancel the task](#cancel-a-task). |
+| `TASK_STATE_COMPLETED` | `completed` | Finished. | Read the `result` artifact. |
+| `TASK_STATE_FAILED` | `failed` | Finished with an error. | Read `status.message`. |
+| `TASK_STATE_CANCELED` | `canceled` | Canceled. | Send the message again if you still need the answer. |
+
+To tell what a `data` part holds, check these in order:
+
+| How to recognize it | Content | Where it appears |
+|---|---|---|
+| `metadata.adk_type` is `function_call` or `function_response` | [Tool calls](#tool-calls), including [questions to you](#reply-to-a-question) | Stream, `history` |
+| `metadata.adk_type` is `annotation` | [Citations](#citations) | Stream, `history` |
+| `data.kind` is `attachments` or `recommended_questions` | Files and suggested questions, see [The answer](#the-answer) | `result` artifact |
+| `data` has a `citation_graph` field | [Citation graph](#citation-graph) | `result` artifact |
+
 ### The answer
 
 The `result` artifact holds the answer as a list of parts:
@@ -834,7 +932,38 @@ If the task stops to [ask you a question](#reply-to-a-question), the subscriptio
 
 ### Reply to a question
 
-An agent that's set up to ask questions can stop and wait for a decision from you. The task then goes to `TASK_STATE_INPUT_REQUIRED`: a `message:stream` ends with that status, and a waiting `message:send` returns with it. There's no `result` artifact yet. The status itself has no message; the question is in the [tool call](#tool-calls) before it, named `ask_user_question`, in the stream and in `history`:
+With the `hitl` capability (human in the loop), the agent can stop in the middle of a task, ask you to make a decision, and continue once you answer. The exchange takes two messages on the same task: the one that starts it, and your reply.
+
+#### Let the agent ask
+
+Turn on `hitl` in the message that starts the task:
+
+```json v1.0 REST
+{
+  "message": {
+    "messageId": "msg-1",
+    "role": "ROLE_USER",
+    "parts": [{ "text": "Write the quarterly market report." }],
+    "contextId": "ctx-demo-1"
+  },
+  "metadata": {
+    "memorylake": {
+      "actorId": "actor-33d6b73298fb43482a765643ff92444b",
+      "overrides": {
+        "capabilitiesOverride": { "hitl": {} }
+      }
+    }
+  }
+}
+```
+
+- **It applies to this task only**, and can't be set in the agent's own `capabilities`. Your reply doesn't need to send it again, but the next task does.
+- **The agent decides whether to ask.** It may answer right away. To make it ask in particular cases, describe them in the agent's `system_prompt` or in `overrides.systemPromptOverride`, for example "Ask which region to cover before you write a report."
+- **Turn it on only if your client can answer.** A question that nobody answers holds up the conversation.
+
+#### Read the question
+
+When the agent asks, the task goes to `TASK_STATE_INPUT_REQUIRED`: a `message:stream` ends with that status, and a waiting `message:send` returns with it. There's no `result` artifact yet. The status itself has no message; the question is in the [tool call](#tool-calls) before it, named `ask_user_question`, in the stream and in `history`:
 
 ```json
 {
@@ -858,6 +987,10 @@ An agent that's set up to ask questions can stop and wait for a decision from yo
 
 `select` is `single` or `multiple`, and says whether the user may pick several options. It can be missing, which means `single`; `options` can be missing too, for a free-text question.
 
+Over `message:send`, the question is only in `history`, so don't set `historyLength` to `0`. Over v0.3 REST, set both `blocking: true` and `historyLength`, or the response comes back without the question.
+
+#### Send your reply
+
 To reply, send a new message with **both** the `taskId` and the `contextId` of the waiting task, and the same `actorId` as before:
 
 ```json v1.0 REST
@@ -875,10 +1008,33 @@ To reply, send a new message with **both** the `taskId` and the `contextId` of t
 }
 ```
 
-- **The task continues** under the same ID, and the response or stream carries the rest of it.
 - **Only the text is used.** Attached files are ignored, and `overrides` and `runtimeOptions` stay as they were in the original message. If the agent asked several questions, answer them all in this one message.
 - **`contextId` is required here.** With `taskId` alone, the reply is treated as part of a new conversation and rejected.
-- **The conversation waits for your reply.** Until you reply or [cancel the task](#cancel-a-task), any other message in the conversation is rejected.
+- **The conversation waits for your reply.** Until you reply or [cancel the task](#cancel-a-task), any other message in the conversation is rejected. After you cancel it, the question can't be answered anymore.
+- **If your client replies without a person in between, check the task first.** A stream can report `TASK_STATE_INPUT_REQUIRED` a moment before the task is ready for the reply, and a reply sent too early is rejected with `Session has an active run`. [Get the task](#follow-a-task), and reply once it reports `TASK_STATE_INPUT_REQUIRED`.
+
+#### Read the rest of the task
+
+The task continues under the same ID, and the response or stream carries the rest of it:
+
+```text
+data: {"task": {"id": "run-e21f…7d73", "contextId": "ctx-demo-1", "status": {"state": "TASK_STATE_WORKING"}, "history": [{"messageId": "msg-2", "role": "ROLE_USER", "parts": [{"text": "Europe"}], …}]}}
+
+data: {"statusUpdate": {…, "status": {"state": "TASK_STATE_WORKING", "message": {"messageId": "run-e21f…7d73-47-call", "role": "ROLE_AGENT", "parts": [{"data": {"id": "call_1", "name": "", "args": {}}, "metadata": {"adk_type": "function_call"}}], …}}}}
+
+data: {"statusUpdate": {…, "status": {"state": "TASK_STATE_WORKING", "message": {"messageId": "run-e21f…7d73-47-response", "role": "ROLE_AGENT", "parts": [{"data": {"id": "call_1", "name": "ask_user_question", "response": "Europe"}, "metadata": {"adk_type": "function_response"}}], …}}}}
+
+data: {"statusUpdate": {…, "status": {"state": "TASK_STATE_WORKING", "message": {"messageId": "run-e21f…7d73-50", "role": "ROLE_AGENT", "parts": [{"text": "The report covers Europe."}], …}}}}
+
+data: {"artifactUpdate": {"taskId": "run-e21f…7d73", "contextId": "ctx-demo-1", "artifact": {"artifactId": "result-run-e21f…7d73", "name": "result", "parts": [{"text": "The report covers Europe."}], "metadata": {}}, "lastChunk": true}}
+
+data: {"statusUpdate": {"taskId": "run-e21f…7d73", "contextId": "ctx-demo-1", "status": {"state": "TASK_STATE_COMPLETED"}}}
+```
+
+- **Your answer comes back as the tool's result**: a `function_response` with the `id` of the question and your text as `response`.
+- **An empty call comes before it**: a `function_call` with the same `id`, an empty `name` and empty `args`. It isn't another question, so skip it. A question always has the name `ask_user_question` and a `questions` list in `args`.
+- **`history` starts at your reply.** In a `message:send` response it holds your reply and what followed, not the original message or the question.
+- **The agent can ask again.** If the task returns to `TASK_STATE_INPUT_REQUIRED`, reply the same way.
 
 ### List tasks
 
